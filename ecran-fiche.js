@@ -1,8 +1,11 @@
 // Écran « Fiche » d'un coach : photo (choisie ou portrait généré), nom, rôle, fiche, voix, mémoire (oublier / annuler), suppression.
-import { supprimerCoach, oublierSouvenir, annulerMemoire } from "./donnees.js";
+import { supprimerCoach, oublierSouvenir, annulerMemoire, remplacerFiche, garderFiche, COACHS_DEPART } from "./donnees.js";
 import { preparerPhoto } from "./photo.js";
 import { VOIX } from "./voix.js";
 import { genererPortrait, URL_PORTRAITS, MESSAGES_ERREUR } from "./portrait.js";
+import { outilsDe } from "./outils.js";
+import { lireDocuments, supprimerDocument, supprimerDocumentsDe } from "./stockage.js";
+import { ajouterFichier, ajoutOccupe, MESSAGES_BIBLIOTHEQUE, tailleLisible, bibliothequeTropGrosse } from "./bibliotheque.js";
 
 export function initFiche(ctx) {
   const { $ } = ctx;
@@ -47,6 +50,50 @@ export function initFiche(ctx) {
     $("f-annuler-mem").hidden = coach.memoire.precedente === null;
   }
 
+  // Boîte à outils : les outils du catalogue du coach (rien pour un coach créé).
+  function dessinerOutils() {
+    const liste = outilsDe(coach);
+    $("f-outils-bloc").hidden = !liste.length;
+    $("f-outils").replaceChildren(...liste.map((o) => {
+      const li = document.createElement("li");
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "bouton second"; b.textContent = `${o.nom} ›`;
+      b.onclick = () => ctx.ouvrirOutil(coach.id, o.id);
+      li.appendChild(b);
+      return li;
+    }));
+  }
+
+  // Bandeau « nouvelle version de la fiche » : seulement pour un coach de départ dont la fiche modifiée n'a pas été remplacée.
+  const nouvelleFiche = () => { const d = COACHS_DEPART.find((x) => x.id === coach.id); return d ? d.fiche : ""; };
+  function dessinerMaj() {
+    const la = !!coach && Array.isArray(ctx.etat.fichesAJour) && ctx.etat.fichesAJour.includes(coach.id) && !!nouvelleFiche();
+    $("f-maj").hidden = !la;
+    $("f-maj-apercu").hidden = true;
+    $("f-maj-voir").textContent = "Voir";
+    if (la) $("f-maj-apercu").textContent = nouvelleFiche();
+  }
+  $("f-maj-voir").onclick = () => {
+    const ouvert = $("f-maj-apercu").hidden;
+    $("f-maj-apercu").hidden = !ouvert;
+    $("f-maj-voir").textContent = ouvert ? "Masquer" : "Voir";
+  };
+  $("f-maj-remplacer").onclick = async () => {
+    if (!courant()) return;
+    if (!confirm("Remplacer ta fiche par la nouvelle version ? Ta version actuelle sera perdue. La mémoire, la photo, la voix et les conversations sont gardées.")) return;
+    Object.assign(ctx.etat, remplacerFiche(ctx.etat, coach.id));
+    if (!courant()) return;
+    $("f-fiche").value = coach.fiche;
+    dessinerMaj();
+    await ctx.sauver();
+  };
+  $("f-maj-garder").onclick = async () => {
+    if (!courant()) return;
+    Object.assign(ctx.etat, garderFiche(ctx.etat, coach.id));
+    dessinerMaj();
+    await ctx.sauver();
+  };
+
   function ouvrir(c, origine) {
     coach = c; photo = c.photo; depuis = origine;
     $("f-nom").value = c.nom;
@@ -60,6 +107,11 @@ export function initFiche(ctx) {
     $("f-msg").textContent = "";
     fermerPortrait(); // ferme le panneau et invalide tout portrait encore en cours pour le coach précédent
     dessinerPhoto();
+    dessinerOutils();
+    $("f-biblio-msg").textContent = "";
+    $("f-biblio").replaceChildren();
+    dessinerBiblio();
+    dessinerMaj();
     dessinerMemoire();
     ctx.aller("fiche");
   }
@@ -77,6 +129,64 @@ export function initFiche(ctx) {
     catch { $("f-msg").textContent = "Image illisible : choisis une autre photo."; }
   };
 
+
+
+  // ---------- Bibliothèque (documents du coach, magasin séparé : les actions sont immédiates, sans « Enregistrer ») ----------
+  const dateCourte = (t) => new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+  let jetonBiblio = 0;
+  async function dessinerBiblio() {
+    if (!courant()) return;
+    const moi = ++jetonBiblio, id = coach.id;
+    let tous;
+    try { tous = await lireDocuments(ctx.base); } catch { return; }
+    if (moi !== jetonBiblio || !courant() || coach.id !== id) return; // fiche quittée ou autre coach entre-temps
+    const docs = tous.filter((d) => d.coach === id).sort((a, b) => b.ajouteLe - a.ajouteLe);
+    $("f-biblio-avert").hidden = !bibliothequeTropGrosse(tous);
+    if (!docs.length) {
+      const p = document.createElement("li");
+      p.className = "vide"; p.style.border = "0"; p.textContent = "Aucun document pour l'instant.";
+      $("f-biblio").replaceChildren(p);
+      return;
+    }
+    $("f-biblio").replaceChildren(...docs.map((d) => {
+      const li = document.createElement("li");
+      const t = document.createElement("span");
+      t.textContent = `${d.titre} · ${d.type === "pdf" ? "PDF" : "texte"} · ${dateCourte(d.ajouteLe)} · ${tailleLisible(d.taille || 0)}`;
+      const b = document.createElement("button");
+      b.className = "icone"; b.type = "button"; b.textContent = "×";
+      b.setAttribute("aria-label", `Supprimer le document : ${d.titre}`);
+      b.onclick = async () => {
+        if (!confirm(`Supprimer « ${d.titre} » de la bibliothèque ?`)) return;
+        await supprimerDocument(ctx.base, d.id);
+        dessinerBiblio();
+      };
+      li.append(t, b);
+      return li;
+    }));
+  }
+  ctx.surEcran((nom) => { if (nom === "fiche") dessinerBiblio(); }); // retour de « Coller un texte »
+
+  $("f-biblio-ajouter").onclick = () => $("f-biblio-fichier").click();
+  $("f-biblio-coller").onclick = () => { if (courant()) ctx.ouvrirColler(coach); };
+  $("f-biblio-fichier").onchange = async () => {
+    const f = $("f-biblio-fichier").files[0];
+    $("f-biblio-fichier").value = ""; // rechoisir le même fichier redéclenche l'ajout, volontairement
+    if (!f || !courant()) return;
+    if (ajoutOccupe()) { $("f-biblio-msg").textContent = MESSAGES_BIBLIOTHEQUE.occupe; return; } // un PDF long ne doit pas être doublé par un second choix
+    $("f-biblio-ajouter").disabled = true;
+    const id = coach.id;
+    const message = (t) => { if (coach && coach.id === id) $("f-biblio-msg").textContent = t; };
+    try {
+      message(/\.pdf$/i.test(f.name) || f.type === "application/pdf" ? "Lecture du PDF…" : "Lecture du fichier…");
+      const r = await ajouterFichier(ctx.base, id, f);
+      if (r.message) { message(r.message); return; }
+      message(`« ${r.doc.titre} » ajouté à la bibliothèque.`);
+      if (courant() && coach.id === id) dessinerBiblio();
+      ctx.completerVecteurs();
+    } finally {
+      $("f-biblio-ajouter").disabled = false;
+    }
+  };
 
   // ---------- Portrait généré (service Cloudflare) ----------
   // jeton : change à chaque ouverture de fiche et à chaque « Recommencer » ; un résultat tardif d'un autre coach (ou d'un essai abandonné) est ignoré.
@@ -153,17 +263,21 @@ export function initFiche(ctx) {
 
   $("f-supprimer").onclick = async () => {
     if (!courant()) return;
-    if (!confirm(`Supprimer ${coach.nom} ? Sa fiche, sa mémoire et ses conversations seront effacées.`)) return;
+    if (!confirm(`Supprimer ${coach.nom} ? Sa fiche, sa mémoire, sa bibliothèque et ses conversations seront effacées.`)) return;
     const id = coach.id;
     Object.assign(ctx.etat, supprimerCoach(ctx.etat, id));
     coach = null;
     ctx.apresSuppression(id);
     ctx.retour(true, depuis === "chat" ? 2 : 1);
     await ctx.sauver();
+    await supprimerDocumentsDe(ctx.base, id);
   };
 
   // Un résumé vient d'arriver pour ce coach : on redessine sa mémoire si la fiche est ouverte dessus.
   function rafraichir(id) { if (coach && coach.id === id && courant()) dessinerMemoire(); }
 
-  return { ouvrir, modifiee, ouverte: () => !!courant(), rafraichir };
+  // Un document vient d'être ajouté par le partage : on redessine la bibliothèque si la fiche est ouverte sur ce coach.
+  function rafraichirBiblio(id) { if (coach && coach.id === id && courant() && ctx.ecran() === "fiche") dessinerBiblio(); }
+
+  return { ouvrir, modifiee, ouverte: () => !!courant(), rafraichir, rafraichirBiblio };
 }

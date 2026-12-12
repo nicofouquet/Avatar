@@ -94,10 +94,12 @@
   #f-fiche { min-height: 30dvh; }
   .msg { color: var(--av-texte); font-size: 14px; min-height: 1em; }
   @media (prefers-color-scheme: dark) { .msg { color: var(--or); } }
-  #souvenirs { list-style: none; padding: 0; display: grid; gap: 8px; }
-  #souvenirs li { display: flex; align-items: flex-start; gap: 8px; background: var(--carte); border: 1px solid var(--bord); border-radius: 12px; padding: 8px 8px 8px 14px; }
-  #souvenirs li span { flex: 1; padding-top: 8px; overflow-wrap: anywhere; }
-  #souvenirs .icone { color: var(--texte2); font-size: 22px; }
+  #f-biblio-bloc { display: grid; gap: 8px; }
+  #f-biblio-bloc[hidden], #f-biblio-avert[hidden] { display: none; }
+  #souvenirs, #f-biblio { list-style: none; padding: 0; display: grid; gap: 8px; }
+  #souvenirs li, #f-biblio li { display: flex; align-items: flex-start; gap: 8px; background: var(--carte); border: 1px solid var(--bord); border-radius: 12px; padding: 8px 8px 8px 14px; }
+  #souvenirs li span, #f-biblio li span { flex: 1; padding-top: 8px; overflow-wrap: anywhere; }
+  #souvenirs .icone, #f-biblio .icone { color: var(--texte2); font-size: 22px; }
   .vide { color: var(--texte2); font-size: 14px; }
   #confs { display: grid; gap: 10px; }
   .conf-passee { font: inherit; text-align: left; min-height: 48px; }
@@ -113,10 +115,25 @@
   .conf-carte.erreur .etat { color: var(--av-texte); }
   .bulle .qui { display: block; font-size: 12px; font-weight: 700; color: var(--texte2); margin-bottom: 2px; }
   #conf-fil .bulle { max-width: 88%; }
+  .lien-outil { align-self: flex-start; min-height: 44px; margin: -2px 0 0 4px; padding: 8px 14px; border: 1px solid var(--bord); border-radius: 22px; background: var(--carte); color: var(--accent); font: inherit; font-weight: 700; cursor: pointer; text-align: left; max-width: 88%; }
+  .outil-bloc[hidden], #o-coach[hidden], #o-source[hidden], #f-outils-bloc[hidden] { display: none; }
+  .outil-bloc p, #o-etapes { color: var(--texte); line-height: 1.45; }
+  #o-etapes { padding-left: 22px; display: grid; gap: 6px; }
+  #o-coach { color: var(--texte2); }
+  #o-source { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: 700; }
+  .outils-liste { list-style: none; padding: 0; display: grid; gap: 8px; }
+  .outils-liste .bouton { width: 100%; text-align: left; min-height: 48px; }
   #visionneuse { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.92); display: grid; place-items: center; cursor: zoom-out; }
   #visionneuse[hidden] { display: none; }
   #visio-img { width: min(96vw, 90vh); aspect-ratio: 1; object-fit: contain; border-radius: 8px; }
   #visio-fermer { position: absolute; top: calc(8px + env(safe-area-inset-top)); right: 8px; width: 48px; height: 48px; border: 0; border-radius: 50%; background: rgba(255,255,255,.18); color: #fff; font-size: 32px; line-height: 1; cursor: pointer; }
+  #feuille-partage { position: fixed; inset: 0; z-index: 15; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; justify-content: center; }
+  #feuille-partage[hidden] { display: none; }
+  .feuille { width: 100%; max-width: 520px; max-height: 88dvh; overflow-y: auto; display: grid; gap: 10px; background: var(--fond); border-radius: 18px 18px 0 0; border-top: 3px solid var(--or); padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
+  .feuille p { overflow-wrap: anywhere; }
+  #partage-liste { list-style: none; padding: 0; display: grid; gap: 8px; }
+  #partage-liste .carte { min-height: 56px; font: inherit; text-align: left; }
+  #partage-liste .carte:disabled { opacity: .5; cursor: default; }
   #alerte { position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); pointer-events: none; transform: translateX(-50%); max-width: 480px; width: calc(100% - 32px); z-index: 5; }
 </style>
 </head>
@@ -181,6 +198,15 @@
 <section id="ecran-fiche" class="ecran">
   <header><h1>Fiche</h1></header>
   <div class="corps">
+    <div class="avert" id="f-maj" hidden>
+      <div id="f-maj-texte">Une nouvelle version de cette fiche est disponible</div>
+      <pre id="f-maj-apercu" hidden style="white-space:pre-wrap;font:inherit;font-size:14px;margin:8px 0 0;max-height:240px;overflow:auto;"></pre>
+      <div class="rang" style="margin-top:8px">
+        <button class="bouton second" id="f-maj-voir" type="button">Voir</button>
+        <button class="bouton" id="f-maj-remplacer" type="button">Remplacer</button>
+        <button class="bouton second" id="f-maj-garder" type="button">Garder la mienne</button>
+      </div>
+    </div>
     <div class="rang">
       <div id="f-photo" class="pastille grande"></div>
       <button class="bouton second" id="f-choisir" type="button">Choisir une photo</button>
@@ -205,6 +231,21 @@
     <label>Fiche (texte libre)<textarea id="f-fiche"></textarea></label>
     <label>Voix<select id="f-voix"></select></label>
     <label>Description de la voix<input id="f-voix-desc" placeholder="ex. posée, un peu rieuse"></label>
+    <div id="f-outils-bloc" hidden>
+      <h2>Sa boîte à outils</h2>
+      <ul class="outils-liste" id="f-outils"></ul>
+    </div>
+    <div id="f-biblio-bloc">
+      <h2>Sa bibliothèque</h2>
+      <ul id="f-biblio"></ul>
+      <div class="avert" id="f-biblio-avert" hidden>Ta bibliothèque dépasse 20 Mo : le téléphone risque d'être à l'étroit. Supprime des documents dont tu n'as plus besoin.</div>
+      <div class="rang">
+        <button class="bouton second" id="f-biblio-ajouter" type="button">+ Ajouter</button>
+        <button class="bouton second" id="f-biblio-coller" type="button">Coller un texte</button>
+        <input id="f-biblio-fichier" type="file" accept=".pdf,.txt,.md,text/plain,application/pdf" hidden>
+      </div>
+      <div class="msg" id="f-biblio-msg" role="status"></div>
+    </div>
     <h2 id="f-titre-souvenirs"></h2>
     <ul id="souvenirs"></ul>
     <button class="bouton second" id="f-annuler-mem" type="button" hidden>Annuler la dernière mise à jour</button>
@@ -213,6 +254,39 @@
   <div class="pied">
     <button class="bouton second" id="fiche-annuler" type="button">Annuler</button>
     <button class="bouton" id="fiche-ok" type="button">Enregistrer</button>
+  </div>
+</section>
+
+<section id="ecran-outil" class="ecran">
+  <header>
+    <button class="icone" id="outil-retour" type="button" aria-label="Retour">‹</button>
+    <h1>Outil</h1>
+  </header>
+  <div class="corps" id="corps-outil">
+    <h2 id="o-nom"></h2>
+    <p id="o-coach"></p>
+    <div class="outil-bloc" id="o-but"><h2>À quoi ça sert</h2><p id="o-but-texte"></p></div>
+    <div class="outil-bloc" id="o-etapes-bloc"><h2>Comment faire</h2><ol id="o-etapes"></ol></div>
+    <div class="outil-bloc" id="o-duree"><h2>Durée</h2><p id="o-duree-texte"></p></div>
+    <div class="outil-bloc" id="o-effet"><h2>Comment voir si ça marche</h2><p id="o-effet-texte"></p></div>
+    <div class="outil-bloc" id="o-nepas"><h2>Ne convient pas si…</h2><p id="o-nepas-texte"></p></div>
+    <a id="o-source" href="#" target="_blank" rel="noopener">En savoir plus ›</a>
+  </div>
+</section>
+
+<section id="ecran-coller" class="ecran">
+  <header>
+    <button class="icone" id="coller-retour" type="button" aria-label="Retour">‹</button>
+    <h1>Coller un texte</h1>
+  </header>
+  <div class="corps">
+    <p id="coller-pour"></p>
+    <label>Titre<input id="coller-titre" autocomplete="off"></label>
+    <label>Texte<textarea id="coller-texte" rows="12"></textarea></label>
+    <div class="msg" id="coller-msg" role="status"></div>
+  </div>
+  <div class="pied">
+    <button class="bouton" id="coller-ok" type="button">Ajouter à la bibliothèque</button>
   </div>
 </section>
 
@@ -246,6 +320,16 @@
 <div id="visionneuse" hidden>
   <img id="visio-img" alt="">
   <button id="visio-fermer" type="button" aria-label="Fermer">×</button>
+</div>
+
+<div id="feuille-partage" hidden>
+  <div class="feuille" role="dialog" aria-modal="true" aria-labelledby="partage-titre">
+    <h2 id="partage-titre">Ajouter à la bibliothèque de…</h2>
+    <p id="partage-quoi"></p>
+    <ul id="partage-liste"></ul>
+    <div class="msg" id="partage-msg" role="status"></div>
+    <button class="bouton second" id="partage-annuler" type="button">Annuler</button>
+  </div>
 </div>
 
 <div id="alerte" class="avert" role="alert" hidden></div>

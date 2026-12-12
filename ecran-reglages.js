@@ -1,5 +1,6 @@
 // Écran « Réglages » : clé, service portraits (adresse, mot de passe), prénom, texte commun, rappels de confidentialité et d'export, export / import.
-import { exporter, importer, conversationsPerdues, conferencesPerdues } from "./donnees.js";
+import { exporter, importer, conversationsPerdues, conferencesPerdues, bibliothequeRemplacee, documentsRetires } from "./donnees.js";
+import { lireDocuments, remplacerBibliotheque, supprimerOrphelins } from "./stockage.js";
 import { URL_PORTRAITS } from "./portrait.js";
 
 const TRENTE_JOURS = 30 * 24 * 3600 * 1000;
@@ -44,9 +45,11 @@ export function initReglages(ctx) {
 
   $("exporter").onclick = async () => {
     const etat = ctx.etat;
+    let documents;
+    try { documents = await lireDocuments(ctx.base); } catch { $("r-msg").textContent = "Impossible de lire la bibliothèque : export annulé."; return; }
     const nom = `avatar-fiches-${new Date().toLocaleDateString("sv-SE")}.json`; // AAAA-MM-JJ, date locale
     const lien = document.createElement("a");
-    lien.href = URL.createObjectURL(new Blob([exporter(etat)], { type: "application/json" }));
+    lien.href = URL.createObjectURL(new Blob([exporter(etat, documents)], { type: "application/json" }));
     lien.download = nom;
     document.body.appendChild(lien);
     lien.click();
@@ -68,6 +71,8 @@ export function initReglages(ctx) {
     try { contenu = await f.text(); } catch { $("r-msg").textContent = "Impossible de lire le fichier."; return; }
     const res = importer(etat, contenu);
     if (!res.ok) { $("r-msg").textContent = res.erreur; return; }
+    let actuels = [];
+    try { actuels = await lireDocuments(ctx.base); } catch { if (res.documents) { $("r-msg").textContent = "Impossible de lire la bibliothèque : import annulé."; return; } }
     // Un fichier v2 remplace les coachs ; il peut aussi remplacer ou retirer des conversations du téléphone : on demande d'abord.
     let v2 = false;
     try { v2 = JSON.parse(contenu).version === 2; } catch { /* déjà validé par importer */ }
@@ -75,6 +80,8 @@ export function initReglages(ctx) {
       const parties = ["tes coachs (fiches, photos, mémoires)"];
       if (conversationsPerdues(etat.conversations, res.etat.conversations)) parties.push("tes conversations");
       if (conferencesPerdues(etat.conferences, res.etat.conferences)) parties.push("tes conférences");
+      if (bibliothequeRemplacee(actuels, res.documents)) parties.push("ta bibliothèque de documents");
+      else if (!res.documents && documentsRetires(actuels, res.etat.avatars).length) parties.push("les documents des coachs que le fichier retire (ils seront effacés)");
       const texte = `Ce fichier remplacera ${parties.length > 1 ? `${parties.slice(0, -1).join(", ")} et ${parties[parties.length - 1]}` : parties[0]}. Continuer ?`;
       if (!confirm(texte)) return;
     }
@@ -85,6 +92,16 @@ export function initReglages(ctx) {
     $("r-commun").value = etat.commun;
     $("r-msg").textContent = "Coachs importés.";
     await ctx.sauver();
+    // Bibliothèque : clé absente du fichier → celle du téléphone reste ; sinon elle est remplacée (les vecteurs sont recalculés ensuite).
+    if (res.documents) {
+      // Les nouveaux documents sont écrits d'abord, les anciens supprimés seulement ensuite : en cas d'échec, l'ancienne bibliothèque reste.
+      const ok = await remplacerBibliotheque(ctx.base, res.documents, actuels.map((d) => d.id));
+      if (!ok) $("r-msg").textContent = "Coachs importés. La bibliothèque n'a pas pu être importée : l'ancienne est conservée.";
+    } else {
+      // Fichier sans bibliothèque : on garde celle du téléphone, sauf les documents des coachs que l'import a retirés.
+      try { await supprimerOrphelins(ctx.base, etat.avatars.map((a) => a.id)); } catch { /* sans gravité : ces documents ne sont jamais lus */ }
+    }
+    ctx.completerVecteurs();
   };
 
   $("effacer").onclick = async () => {

@@ -2,7 +2,8 @@
 // Les coachs parlent à voix haute (haut-parleur coupable) ; les voix s'enchaînent dans l'ordre des orateurs. Les conférences sont gardées dans etat.conferences et se rouvrent depuis « Mon équipe ».
 import { construirePrompt, repondre, choisirOrateurs, detecterDetresse, resumerMemoire } from "./cerveau.js";
 import { ajouterSouvenirs, messagesNicoConf, noterResumesConf, terminerResumeConf, entreesConfConservees } from "./donnees.js";
-import { ERREURS, ETATS, MEMOIRE_PLEINE, DELAI_RESUME, MAX_MESSAGES, prenomDe, resumesEnPause, pauserResumes, creerDictee, creerVoixEcran } from "./commun-ecrans.js";
+import { refsOutils } from "./outils.js";
+import { ERREURS, ETATS, MEMOIRE_PLEINE, DELAI_RESUME, MAX_MESSAGES, prenomDe, resumesEnPause, pauserResumes, creerDictee, creerVoixEcran, lienOutil } from "./commun-ecrans.js";
 
 const RELANCE = "Continue la conversation.";
 const SILENCE = "(Le participant ne dit rien : laisse les coachs réagir entre eux.)";
@@ -29,7 +30,8 @@ export function historiquePour(fil, coach, coachs) {
 // Un tour de conférence : le meneur choisit les orateurs, qui répondent l'un après l'autre (le 2e voit la réponse du 1er).
 // `texteNico` vide = « faire réagir les autres ». Ne modifie pas la conférence : l'appelant range les réponses.
 // surOrateurs(coachs) et surReponse(résultat) permettent d'afficher la progression.
-export async function tourDeConference({ etat, conference, texteNico = "", fetch = globalThis.fetch, pause, surOrateurs, surReponse }) {
+// chercher(coachId, question) -> extraits de la bibliothèque du coach (échec ou absence : aucun extrait).
+export async function tourDeConference({ etat, conference, texteNico = "", fetch = globalThis.fetch, pause, surOrateurs, surReponse, chercher }) {
   const coachs = (conference.participants || []).map((id) => etat.avatars.find((a) => a.id === id)).filter(Boolean);
   if (!coachs.length) return [];
   const { cle, prenom } = etat.reglages;
@@ -53,18 +55,25 @@ export async function tourDeConference({ etat, conference, texteNico = "", fetch
   const parlants = ids.map((id) => coachs.find((c) => c.id === id)).filter(Boolean);
   if (surOrateurs) surOrateurs(parlants);
   const resultats = [];
-  for (const coach of parlants) {
+  const question = [...fil].reverse().find((m) => m.role === "user")?.texte ?? ""; // dernier message de Nico
+  // Une recherche par coach qui parle, lancées ensemble (échec ou lenteur : pas d'extrait, la réponse part quand même).
+  const recherches = parlants.map((c) => (chercher && question
+    ? Promise.race([Promise.resolve().then(() => chercher(c.id, question)), new Promise((ok) => setTimeout(() => ok([]), 5000))]).then((x) => (Array.isArray(x) ? x : []), () => [])
+    : Promise.resolve([])));
+  for (const [k, coach] of parlants.entries()) {
     const autres = coachs.filter((c) => c.id !== coach.id).map((c) => prenomDe(c.nom));
+    const extraits = await recherches[k];
     const r = await repondre({
       cle,
-      systeme: construirePrompt(coach, etat.commun, prenom, { autres }),
+      systeme: construirePrompt(coach, etat.commun, prenom, { autres, outils: refsOutils(coach), extraits }),
+      idsOutils: refsOutils(coach).map((o) => o.id),
       messages: historiquePour(fil, coach, coachs),
       fetch,
       pause,
     });
-    const resultat = { coach: coach.id, texte: r.texte, emotion: r.emotion, erreur: r.erreur };
+    const resultat = { coach: coach.id, texte: r.texte, emotion: r.emotion, erreur: r.erreur, ...(r.outil ? { outil: r.outil } : {}) };
     resultats.push(resultat);
-    if (!r.erreur) fil.push({ role: "coach", coach: coach.id, texte: r.texte, emotion: r.emotion });
+    if (!r.erreur) fil.push({ role: "coach", coach: coach.id, texte: r.texte, emotion: r.emotion, ...(r.outil ? { outil: r.outil } : {}) });
     if (surReponse) surReponse(resultat);
   }
   return resultats;
@@ -97,6 +106,13 @@ export function initConference(ctx) {
     qui.textContent = a ? prenomDe(a.nom) : m.coach;
     d.append(qui, document.createTextNode(m.texte));
     return d;
+  }
+
+  // Bulle d'un coach, suivie du lien vers l'outil qu'il propose (le cas échéant).
+  function ajouterCoach(fil, m) {
+    fil.appendChild(bulleCoach(m));
+    const lien = lienOutil(ctx, m.coach, m);
+    if (lien) fil.appendChild(lien);
   }
 
   function bulleSimple(role, texte, classe = "") {
@@ -143,11 +159,11 @@ export function initConference(ctx) {
     const fil = $("conf-fil");
     const bas = fil.scrollTop + fil.clientHeight >= fil.scrollHeight - 40; // on ne tire pas Nico vers le bas s'il relit plus haut
     fil.replaceChildren();
-    for (const m of c.messages) fil.appendChild(m.role === "user" ? bulleSimple("user", m.texte) : bulleCoach(m));
+    for (const m of c.messages) { if (m.role === "user") fil.appendChild(bulleSimple("user", m.texte)); else ajouterCoach(fil, m); }
     const cours = actif();
     if (cours) {
       if (cours.texte) fil.appendChild(bulleSimple("user", cours.texte));
-      for (const r of cours.recus) fil.appendChild(r.erreur ? bulleErreur(r) : bulleCoach(r));
+      for (const r of cours.recus) { if (r.erreur) fil.appendChild(bulleErreur(r)); else ajouterCoach(fil, r); }
       const courant = cours.parlants.find((id) => !cours.recus.some((r) => r.coach === id));
       const a = courant && ctx.coachDe(courant);
       fil.appendChild(bulleSimple("avatar", a ? `${prenomDe(a.nom)} écrit…` : "Les coachs réfléchissent…", "attente"));
@@ -214,6 +230,7 @@ export function initConference(ctx) {
         etat: ctx.etat,
         conference: c,
         texteNico: texte,
+        chercher: ctx.chercherExtraits,
         surOrateurs: (parlants) => { if (mon === epoque) { cours.parlants = parlants.map((a) => a.id); redessiner(); } },
         surReponse: (r) => {
           if (mon !== epoque) return;
@@ -235,7 +252,7 @@ export function initConference(ctx) {
       let stock = ctx.etat.conferences.find((x) => x && x.id === id);
       if (!stock) { stock = c; ctx.etat.conferences.push(stock); if (brouillon && brouillon.id === id) brouillon = null; }
       if (texte) stock.messages.push({ role: "user", texte });
-      for (const r of bons) stock.messages.push({ role: "coach", coach: r.coach, texte: r.texte, emotion: r.emotion });
+      for (const r of bons) stock.messages.push({ role: "coach", coach: r.coach, texte: r.texte, emotion: r.emotion, ...(r.outil ? { outil: r.outil } : {}) });
       plein = !(await ctx.sauver(true));
       if (mon !== epoque) { redessiner(); return; }
       if (!montre()) planifier(id); // Nico a quitté l'écran pendant l'attente : ces messages sont résumés aussi
@@ -317,6 +334,7 @@ export function initConference(ctx) {
 
   let surConf = false;
   ctx.surEcran((nom) => {
+    if (nom === "outil") return; // ouvrir un outil depuis la conférence n'est pas la quitter
     if (nom === "conference") { surConf = true; return; }
     if (surConf) { surConf = false; if (confId) planifier(confId); }
   });

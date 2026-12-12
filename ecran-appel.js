@@ -1,7 +1,8 @@
 // Écran « Appel » (version texte) : fil de conversation, état du coach, mémoire, fin de séance et résumés.
 import { construirePrompt, repondre, resumerMemoire } from "./cerveau.js";
 import { ajouterSouvenirs, messagesAResumer, noterSeance, terminerSeance, entreesConservees } from "./donnees.js";
-import { ERREURS, ETATS, MEMOIRE_PLEINE, DELAI_RESUME, MAX_MESSAGES, prenomDe, resumesEnPause, pauserResumes, creerDictee, creerVoixEcran } from "./commun-ecrans.js";
+import { refsOutils } from "./outils.js";
+import { ERREURS, ETATS, MEMOIRE_PLEINE, DELAI_RESUME, MAX_MESSAGES, prenomDe, resumesEnPause, pauserResumes, creerDictee, creerVoixEcran, lienOutil } from "./commun-ecrans.js";
 
 export function initAppel(ctx) {
   const { $ } = ctx;
@@ -36,7 +37,11 @@ export function initAppel(ctx) {
     const actuel = ctx.coachCourant();
     if (!actuel) return;
     $("fil").replaceChildren();
-    for (const m of ctx.etat.conversations[actuel.id] || []) bulle(m.role, m.texte);
+    for (const m of ctx.etat.conversations[actuel.id] || []) {
+      bulle(m.role, m.texte);
+      const lien = m.role === "avatar" ? lienOutil(ctx, actuel.id, m) : null;
+      if (lien) $("fil").appendChild(lien);
+    }
     if (attente && attente.id === actuel.id) {
       bulle("user", attente.texte);
       bulle("avatar", `${prenomDe(attente.nom)} écrit…`, "attente");
@@ -134,9 +139,12 @@ export function initAppel(ctx) {
     $("message").value = "";
     dessinerFil();
     dessinerSaisie();
+    let extraits = [];
+    try { extraits = (await ctx.chercherExtraits(a.id, texte)) || []; } catch { extraits = []; } // bibliothèque : échec silencieux
     const r = await repondre({
       cle: etat.reglages.cle,
-      systeme: construirePrompt(a, etat.commun, etat.reglages.prenom),
+      systeme: construirePrompt(a, etat.commun, etat.reglages.prenom, { outils: refsOutils(a), extraits }),
+      idsOutils: refsOutils(a).map((o) => o.id),
       messages,
     });
     enCours = false;
@@ -148,7 +156,7 @@ export function initAppel(ctx) {
     if (!r.erreur) {
       const avant = etat.conversations[a.id] || [];
       etat.aResumer = noterSeance(etat.aResumer, a.id, avant.length);
-      etat.conversations[a.id] = [...avant, { role: "user", texte }, { role: "avatar", texte: r.texte, emotion: r.emotion }];
+      etat.conversations[a.id] = [...avant, { role: "user", texte }, { role: "avatar", texte: r.texte, emotion: r.emotion, ...(r.outil ? { outil: r.outil } : {}) }];
       plein = !(await ctx.sauver(true));
       if (mon !== epoque) { redessiner(); return; }
     }

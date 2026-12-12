@@ -1,5 +1,6 @@
 // Éléments partagés par l'écran d'appel et l'écran de conférence : messages d'erreur, états du visage, dictée au micro.
 import { micro, synthetiser, jouer, parlerNavigateur, arreterVoix, deverrouiller } from "./voix.js";
+import { outilDuMessage } from "./outils.js";
 
 export const ERREURS = {
   cle_absente: "Ajoute ta clé Gemini dans Réglages.",
@@ -175,4 +176,16 @@ export function creerVoixEcran({ ctx, bouton, indicateur, ecran, contexte = () =
       file.lire({ texte, emotion, voix, cle, valide: () => ctx.ecran() === ecran && contexte() === id && !ecoute() });
     },
   };
+}
+
+// Bouton-lien « {nom de l'outil} › » sous la bulle d'un coach, ou null si le message ne propose aucun outil connu.
+export function lienOutil(ctx, coachId, message) {
+  const o = outilDuMessage(ctx.coachDe(coachId) || coachId, message);
+  if (!o) return null;
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "lien-outil";
+  b.textContent = `${o.nom} ›`;
+  b.onclick = () => ctx.ouvrirOutil(coachId, o.id);
+  return b;
 }
