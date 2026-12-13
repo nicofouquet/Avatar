@@ -1,6 +1,7 @@
 // Écran « Fiche » d'un coach : photo (choisie ou portrait généré), nom, rôle, fiche, voix, mémoire (oublier / annuler), suppression.
-import { supprimerCoach, oublierSouvenir, annulerMemoire, remplacerFiche, garderFiche, COACHS_DEPART } from "./donnees.js";
+import { photoValide, supprimerCoach, oublierSouvenir, annulerMemoire, remplacerFiche, garderFiche, COACHS_DEPART } from "./donnees.js";
 import { preparerPhoto } from "./photo.js";
+import { visage } from "./visage.js";
 import { VOIX } from "./voix.js";
 import { genererPortrait, URL_PORTRAITS, MESSAGES_ERREUR } from "./portrait.js";
 import { outilsDe } from "./outils.js";
@@ -15,9 +16,25 @@ export function initFiche(ctx) {
 
   const lignes = (texte) => String(texte || "").split("\n").map((l) => l.trim()).filter(Boolean);
 
+  const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
+
+  // Bouton « Enregistrer » (et « Annuler ») : seulement quand quelque chose a changé.
+  function majPied() { $("fiche-pied").hidden = !modifiee(); }
+
   function dessinerPhoto() {
-    ctx.pastille($("f-photo"), { ...coach, photo }, null, true);
+    const el = $("f-photo");
+    el.replaceChildren(visage({ ...coach, nom: $("f-nom").value || coach.nom, photo }));
+    el.onclick = null; el.onkeydown = null; el.removeAttribute("role"); el.removeAttribute("tabindex"); el.removeAttribute("aria-label");
+    const grande = photoValide(photo);
+    el.classList.toggle("zoom", grande);
+    if (grande) {
+      el.onclick = () => ctx.ouvrirVisionneuse(photo, coach.nom);
+      el.setAttribute("role", "button"); el.tabIndex = 0; el.setAttribute("aria-label", "Voir la photo en grand");
+      el.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); el.click(); } };
+    }
     $("f-choisir").textContent = photo ? "Changer" : "Choisir une photo";
+    $("s-voix-sub").textContent = `${$("f-voix").value || coach.voix.nom} · ${photo ? "photo choisie" : "sans photo"}`;
+    majPied();
   }
 
   function dessinerMemoire() {
@@ -48,12 +65,14 @@ export function initFiche(ctx) {
       }));
     }
     $("f-annuler-mem").hidden = coach.memoire.precedente === null;
+    $("s-souvenirs-sub").textContent = l.length ? pluriel(l.length, "souvenir") : "Rien pour l'instant";
   }
 
   // Boîte à outils : les outils du catalogue du coach (rien pour un coach créé).
   function dessinerOutils() {
     const liste = outilsDe(coach);
     $("f-outils-bloc").hidden = !liste.length;
+    $("f-outils-sub").textContent = pluriel(liste.length, "outil");
     $("f-outils").replaceChildren(...liste.map((o) => {
       const li = document.createElement("li");
       const b = document.createElement("button");
@@ -84,6 +103,7 @@ export function initFiche(ctx) {
     Object.assign(ctx.etat, remplacerFiche(ctx.etat, coach.id));
     if (!courant()) return;
     $("f-fiche").value = coach.fiche;
+    majPied();
     dessinerMaj();
     await ctx.sauver();
   };
@@ -104,6 +124,9 @@ export function initFiche(ctx) {
     $("f-voix").replaceChildren(...choix.map((v) => new Option(v.texte, v.nom)));
     $("f-voix").value = c.voix.nom;
     $("f-voix-desc").value = c.voix.description;
+    $("f-point").style.background = c.couleur;
+    $("f-biblio-sub").textContent = "";
+    for (const s of document.querySelectorAll("#ecran-fiche details")) s.open = s.id === "s-caractere"; // Caractère ouverte, les autres repliées
     $("f-msg").textContent = "";
     fermerPortrait(); // ferme le panneau et invalide tout portrait encore en cours pour le coach précédent
     dessinerPhoto();
@@ -118,6 +141,10 @@ export function initFiche(ctx) {
 
   const modifiee = () => !!courant() && ($("f-nom").value !== coach.nom || $("f-lien").value !== coach.lien || $("f-fiche").value !== coach.fiche
     || photo !== coach.photo || $("f-voix").value !== coach.voix.nom || $("f-voix-desc").value !== coach.voix.description);
+
+  for (const id of ["f-nom", "f-lien", "f-fiche", "f-voix-desc"]) $(id).addEventListener("input", () => { if (id === "f-nom" && !photo && courant()) dessinerPhoto(); majPied(); });
+  $("f-voix").addEventListener("change", () => { if (courant()) dessinerPhoto(); });
+  $("fiche-retour").onclick = () => ctx.retour(false);
 
   $("f-choisir").onclick = () => $("f-fichier").click();
   $("f-fichier").onchange = async () => {
@@ -138,10 +165,14 @@ export function initFiche(ctx) {
     if (!courant()) return;
     const moi = ++jetonBiblio, id = coach.id;
     let tous;
-    try { tous = await lireDocuments(ctx.base); } catch { return; }
+    try { tous = await lireDocuments(ctx.base); } catch {
+      if (moi === jetonBiblio && courant() && coach.id === id) $("f-biblio-sub").textContent = "Aucun document"; // lecture impossible : texte sobre, sans bloquer la fiche
+      return;
+    }
     if (moi !== jetonBiblio || !courant() || coach.id !== id) return; // fiche quittée ou autre coach entre-temps
     const docs = tous.filter((d) => d.coach === id).sort((a, b) => b.ajouteLe - a.ajouteLe);
     $("f-biblio-avert").hidden = !bibliothequeTropGrosse(tous);
+    $("f-biblio-sub").textContent = docs.length ? pluriel(docs.length, "document") : "Aucun document";
     if (!docs.length) {
       const p = document.createElement("li");
       p.className = "vide"; p.style.border = "0"; p.textContent = "Aucun document pour l'instant.";

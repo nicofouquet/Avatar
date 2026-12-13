@@ -3,138 +3,339 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#2B5288">
+<meta name="theme-color" content="#F6F5F2">
 <meta name="color-scheme" content="light dark">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Newsreader:wght@500;600&display=swap">
+<script>
+// Thème posé avant l'affichage (évite un éclair clair) ; app.js applique ensuite le réglage enregistré.
+(function () {
+  var s = matchMedia("(prefers-color-scheme: dark)").matches;
+  document.documentElement.setAttribute("data-theme", s ? "sombre" : "clair");
+  var m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = s ? "#121416" : "#F6F5F2";
+})();
+</script>
 <title>Avatar Coach</title>
 <style>
-  /* Thème « ciel et soleil » : clair par défaut, sombre selon le téléphone. */
+  /* Thème sobre (variables de la maquette) : clair par défaut ; data-theme="sombre" posé par theme.js. */
   :root {
-    --barre: #2B5288; --or: #F2C230; --accent: #2F6FDB;
-    --fond: #F7F9FC; --carte: #FFFFFF; --bord: #D6DFEC;
-    --texte: #3D4F6B; --texte2: #5B6B82; --titre: #2B5288;
-    --av-fond: #FFF7DB; --av-texte: #6B5310; --danger: #B3261E;
+    --bg: #F6F5F2; --surface: #FFFFFF; --surface-2: #EEECE7; --surface-3: #E2DFD8;
+    --text: #1C1F23; --text-2: #575D64; --text-3: #6B7178; --line: #E2DFD9;
+    --accent: #2D6667; --accent-soft: rgba(45,102,103,.10);
+    --primary: #1C1F23; --on-primary: #FFFFFF;
+    --shadow: 0 1px 2px rgba(20,22,25,.04), 0 8px 24px rgba(20,22,25,.06);
+    --shadow-lg: 0 2px 6px rgba(20,22,25,.05), 0 24px 48px rgba(20,22,25,.10);
+    --veil: rgba(18,20,22,.38);
+    --warn-bg: #F6EEDC; --warn-line: #D9C79C; --warn-text: #5C4A16; --danger: #B3261E;
+    --radius: 14px;
+    color-scheme: light;
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --fond: #0E1A2E; --carte: #172640; --bord: #2A3F63;
-      --texte: #D5DEEE; --texte2: #9FB0CC; --titre: #EAF0FA;
-      --av-fond: #3A3213; --av-texte: #F2DFA0; --danger: #FF8A80;
-    }
+  :root[data-theme="sombre"] {
+    --bg: #121416; --surface: #1A1D20; --surface-2: #22262A; --surface-3: #2C3136;
+    --text: #ECEAE6; --text-2: #A8ADB3; --text-3: #959BA2; --line: #2A2F34;
+    --accent: #8FC5BF; --accent-soft: rgba(143,197,191,.12);
+    --primary: #ECEAE6; --on-primary: #121416;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25);
+    --shadow-lg: 0 2px 6px rgba(0,0,0,.35), 0 24px 48px rgba(0,0,0,.45);
+    --veil: rgba(0,0,0,.55);
+    --warn-bg: #2C2717; --warn-line: #5A4E2A; --warn-text: #EBD9A4; --danger: #FF8A80;
+    color-scheme: dark;
   }
   * { box-sizing: border-box; margin: 0; }
   html, body { height: 100%; }
-  body { background: var(--fond); color: var(--texte); font-family: Inter, Arial, system-ui, sans-serif; font-size: 16px; }
-  .ecran { display: none; height: 100dvh; flex-direction: column; max-width: 520px; margin: 0 auto; background: var(--fond); }
+  body { background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 16px; -webkit-font-smoothing: antialiased; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+  .ecran { display: none; height: 100dvh; flex-direction: column; max-width: 520px; margin: 0 auto; background: var(--bg); }
   .ecran.actif { display: flex; }
-  header { display: flex; align-items: center; gap: 12px; padding: calc(12px + env(safe-area-inset-top)) 16px 12px; background: var(--barre); border-bottom: 3px solid var(--or); color: #fff; }
-  h1 { font-family: Newsreader, Georgia, serif; font-weight: 600; font-size: 24px; flex: 1; color: #fff; }
-  h2 { font-family: Newsreader, Georgia, serif; font-weight: 600; font-size: 19px; margin-top: 8px; color: var(--titre); }
-  .icone { background: none; border: 0; color: #fff; font-size: 26px; cursor: pointer; padding: 4px 8px; min-width: 44px; min-height: 44px; }
+  header { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: env(safe-area-inset-top) 12px 0 16px; box-sizing: content-box; background: var(--bg); border-bottom: 1px solid var(--line); color: var(--text); }
+  h1 { font-weight: 600; font-size: 18px; flex: 1; color: var(--text); }
+  h2 { font-weight: 600; font-size: 17px; margin-top: 8px; color: var(--text); }
+  .icone { background: none; border: 0; color: var(--text); font-size: 24px; cursor: pointer; padding: 4px 8px; min-width: 44px; min-height: 44px; border-radius: 12px; }
   .corps { flex: 1; overflow-y: auto; padding: 16px; display: grid; gap: 12px; align-content: start; }
-  .pastille { width: 48px; height: 48px; border-radius: 50%; flex: none; display: grid; place-items: center; font-weight: 700; color: #fff; position: relative; }
-  .pastille img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
-  .pastille.grande { width: 88px; height: 88px; font-size: 28px; }
-  .pastille .emo { position: absolute; right: -6px; bottom: -6px; font-size: 18px; background: var(--barre); border-radius: 50%; width: 26px; height: 26px; display: grid; place-items: center; }
+  .pastille { width: 40px; height: 40px; border-radius: 50%; flex: none; position: relative; overflow: hidden; background: var(--surface-2); box-shadow: 0 0 0 1px var(--line); }
+  .pastille img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .pastille .ph { font-size: 17px; }
 
-  .avert { background: var(--av-fond); border: 1px solid var(--or); border-radius: 12px; padding: 12px 14px; color: var(--av-texte); font: inherit; font-size: 15px; text-align: left; width: 100%; }
+  .avert { background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: var(--radius); padding: 12px 14px; color: var(--warn-text); font: inherit; font-size: 15px; text-align: left; width: 100%; }
   button.avert { cursor: pointer; }
   .avert[hidden] { display: none; }
   #liste { display: grid; gap: 10px; }
-  .carte { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--carte); border: 1px solid var(--bord); border-radius: 12px; color: var(--texte); cursor: pointer; width: 100%; }
+  .carte { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); color: var(--text); cursor: pointer; width: 100%; box-shadow: var(--shadow); }
   .carte:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
   .carte input[type=checkbox] { width: 22px; height: 22px; flex: none; accent-color: var(--accent); }
   .carte .texte { flex: 1; min-width: 0; }
-  .carte .nom { font-weight: 600; color: var(--titre); }
-  .carte .lien { color: var(--texte2); font-size: 14px; margin-top: 2px; }
+  .carte .nom { font-weight: 600; color: var(--text); }
+  .carte .lien { color: var(--text-2); font-size: 14px; margin-top: 2px; }
   .carte .cerveau { font-size: 16px; }
   .carte .icone { color: var(--accent); font-size: 22px; }
-  #chargement-texte { margin: auto; color: var(--texte2); }
+  #chargement-texte { margin: auto; color: var(--text-2); }
 
-  .secours-voix { color: #D6E2F5; font-size: 11px; opacity: .85; }
+  /* ---------- Appel et conférence (maquette : .subbar, .thread, .msg, .tool, .composer) ---------- */
+  .subbar { display: flex; align-items: center; gap: 6px; min-height: 64px; padding: env(safe-area-inset-top) 8px 0; border-bottom: 1px solid var(--line); flex: none; background: var(--bg); box-sizing: content-box; }
+  .subbar .who { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; }
+  .subbar h1 { font-size: 17px; padding-left: 8px; }
+  #titre { min-width: 0; }
+  #titre .nom { display: block; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .status { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-2); min-width: 0; }
+  .status .etat { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .status i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; animation: pulse 2s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+  .secours-voix { color: var(--text-3); font-size: 11.5px; white-space: nowrap; }
   .secours-voix[hidden] { display: none; }
-  .secours-voix { white-space: nowrap; }
-  #titre { flex: 1; min-width: 0; }
-  #titre .nom, #titre .etat, #titre .secours-voix { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #titre .nom { font-weight: 600; }
-  #titre .etat { color: #D6E2F5; font-size: 13px; }
-  #fil, #conf-fil { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
-  .bulle { max-width: 80%; padding: 10px 14px; border-radius: 18px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .bulle.user { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
-  .bulle.avatar { align-self: flex-start; background: var(--carte); border: 1px solid var(--bord); border-bottom-left-radius: 4px; }
-  .bulle.attente { color: var(--texte2); font-style: italic; }
-  .bulle.erreur { background: var(--av-fond); border-color: var(--or); color: var(--av-texte); }
-  .souvenir { padding: 6px 16px; font-size: 13px; font-style: italic; color: var(--texte2); background: var(--fond); overflow-wrap: anywhere; }
+  #titre .secours-voix { display: block; overflow: hidden; text-overflow: ellipsis; }
+  #titre .secours-voix[hidden] { display: none; }
+  #fil, #conf-fil { flex: 1; overflow-y: auto; padding: 20px 16px 12px; display: flex; flex-direction: column; gap: 12px; }
+  .bulle { max-width: 82%; font-size: 15px; line-height: 1.5; padding: 11px 15px; border-radius: 18px; white-space: pre-wrap; overflow-wrap: anywhere; animation: rise .3s ease; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .bulle.user { align-self: flex-end; background: var(--primary); color: var(--on-primary); border-bottom-right-radius: 6px; }
+  .bulle.avatar { align-self: flex-start; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); border-bottom-left-radius: 6px; }
+  .bulle.attente { color: var(--text-2); font-style: normal; }
+  .bulle.erreur { background: var(--warn-bg); box-shadow: inset 0 0 0 1px var(--warn-line); color: var(--warn-text); }
+  .souvenir { margin: 0 16px 6px; padding: 8px 12px; border-radius: 12px; font-size: 13px; line-height: 1.4; color: var(--text-2); background: var(--accent-soft); overflow-wrap: anywhere; }
   .souvenir[hidden] { display: none; }
-  .pied.bas { border-top: 0; padding-top: 0; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
-  #saisie, #conf-saisie { display: flex; gap: 8px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--bord); background: var(--carte); }
-
-  input, textarea, select { flex: 1; min-width: 0; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--bord); background: var(--carte); color: var(--texte); font: inherit; font-size: 16px; width: 100%; }
+  .composer { flex: none; display: flex; align-items: flex-end; gap: 8px; padding: 10px 12px 6px; border-top: 1px solid var(--line); background: var(--bg); }
+  .field { flex: 1; min-width: 0; display: flex; align-items: center; min-height: 48px; background: var(--surface); border-radius: 24px; box-shadow: inset 0 0 0 1px var(--line); padding: 0 5px 0 16px; }
+  .field input { flex: 1; min-width: 0; width: auto; border: 0; background: transparent; border-radius: 0; padding: 0; font: inherit; font-size: 16px; color: var(--text); height: 46px; }
+  .field input:focus { outline: 0; }
+  .field:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
+  .field input::placeholder { color: var(--text-3); }
+  .send { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--text-2); background: none; border: 0; cursor: pointer; padding: 0; flex: none; }
+  .send svg { width: 20px; height: 20px; }
+  .send:disabled { opacity: .4; cursor: default; }
+  .micro { flex: none; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--primary); color: var(--on-primary); border: 0; cursor: pointer; padding: 0; position: relative; }
+  .micro svg { width: 22px; height: 22px; }
+  .micro[aria-pressed="true"]::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid var(--accent); animation: ring 1.4s ease-out infinite; }
+  @keyframes ring { from { transform: scale(.9); opacity: 1; } to { transform: scale(1.25); opacity: 0; } }
+  .sr-seul { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .listening { flex: 1; min-width: 0; display: none; align-items: center; gap: 10px; min-height: 48px; padding: 0 16px; border-radius: 24px; background: var(--accent-soft); color: var(--accent); font-size: 15px; font-weight: 500; cursor: pointer; }
+  .composer:has(.micro[aria-pressed="true"]) .field { display: none; }
+  .composer:has(.micro[aria-pressed="true"]) .listening { display: flex; }
+  .bars { display: inline-flex; gap: 3px; align-items: center; height: 18px; flex: none; }
+  .bars span { width: 3px; border-radius: 2px; background: currentColor; animation: eq 1s ease-in-out infinite; }
+  .bars span:nth-child(1) { height: 8px; } .bars span:nth-child(2) { height: 16px; animation-delay: .15s; } .bars span:nth-child(3) { height: 11px; animation-delay: .3s; } .bars span:nth-child(4) { height: 15px; animation-delay: .45s; }
+  @keyframes eq { 0%,100% { transform: scaleY(.5); } 50% { transform: scaleY(1); } }
+  .pied.bas { border-top: 0; background: var(--bg); padding: 0 12px calc(8px + env(safe-area-inset-bottom)); gap: 6px; }
+  .pied.bas .bouton { background: none; border: 0; color: var(--text-2); font-weight: 500; font-size: 14px; box-shadow: none; }
+  .pied.bas .bouton:hover:not(:disabled) { background: var(--surface-2); }
+  input, textarea, select { flex: 1; min-width: 0; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: 16px; width: 100%; }
   input[type=checkbox] { flex: none; width: 20px; height: 20px; padding: 0; accent-color: var(--accent); }
-  #message, #conf-message { border-radius: 24px; }
-  .micro { flex: none; width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--bord); background: var(--carte); font-size: 22px; cursor: pointer; padding: 0; }
-  .micro[aria-pressed="true"] { background: var(--or); border-color: var(--or); animation: ecoute 1.2s ease-in-out infinite; }
-  @keyframes ecoute { 50% { transform: scale(1.08); } }
   input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0; }
   textarea { resize: vertical; line-height: 1.4; }
-  label { display: grid; gap: 6px; color: var(--texte2); font-size: 14px; }
-  label.case { display: flex; align-items: center; gap: 10px; font-size: 15px; color: var(--texte); }
-  .bouton { border: 0; border-radius: 24px; padding: 12px 18px; background: var(--accent); color: #fff; font: inherit; font-weight: 700; cursor: pointer; min-height: 44px; }
+  label { display: grid; gap: 6px; color: var(--text-2); font-size: 14px; }
+  label.case { display: flex; align-items: center; gap: 10px; font-size: 15px; color: var(--text); }
+  .bouton { border: 0; border-radius: 999px; padding: 12px 18px; background: var(--primary); color: var(--on-primary); font: inherit; font-weight: 600; cursor: pointer; min-height: 44px; }
   .bouton:disabled { opacity: .45; cursor: default; }
-  .bouton.second { background: var(--carte); color: var(--accent); border: 1px solid var(--bord); }
+  .bouton.second { background: var(--surface); color: var(--text); border: 1px solid var(--line); }
   .bouton.danger { color: var(--danger); }
   .rang { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  .portrait-panel { display: grid; gap: 10px; padding: 12px; background: var(--carte); border: 1px solid var(--bord); border-radius: 12px; }
+  .bloc { display: grid; gap: 12px; padding: 16px; background: var(--surface); border-radius: 16px; box-shadow: inset 0 0 0 1px var(--line); }
+  .bloc h2 { margin: 0; font-size: 15px; font-weight: 600; }
+  .bloc .aide { color: var(--text-2); font-size: 13.5px; line-height: 1.45; }
+  .bloc input, .bloc textarea { background: var(--bg); }
+  .choix-theme { display: flex; gap: 6px; }
+  .choix-theme .bouton { flex: 1; padding: 10px 8px; }
+  .choix-theme .bouton[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+  .portrait-panel { display: grid; gap: 10px; padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
   .portrait-panel[hidden] { display: none; }
-  .portrait-panel .apercu { width: 160px; height: 160px; border-radius: 50%; object-fit: cover; justify-self: center; border: 1px solid var(--bord); }
-  .pied { display: flex; gap: 8px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--bord); background: var(--carte); }
+  .portrait-panel .apercu { width: 160px; height: 160px; border-radius: 50%; object-fit: cover; justify-self: center; border: 1px solid var(--line); }
+  .pied { display: flex; gap: 8px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--bg); }
   .pied .bouton { flex: 1; }
   #f-fiche { min-height: 30dvh; }
-  .msg { color: var(--av-texte); font-size: 14px; min-height: 1em; }
-  @media (prefers-color-scheme: dark) { .msg { color: var(--or); } }
-  #f-biblio-bloc { display: grid; gap: 8px; }
+  .msg { color: var(--text-2); font-size: 14px; min-height: 1em; }
   #f-biblio-bloc[hidden], #f-biblio-avert[hidden] { display: none; }
-  #souvenirs, #f-biblio { list-style: none; padding: 0; display: grid; gap: 8px; }
-  #souvenirs li, #f-biblio li { display: flex; align-items: flex-start; gap: 8px; background: var(--carte); border: 1px solid var(--bord); border-radius: 12px; padding: 8px 8px 8px 14px; }
-  #souvenirs li span, #f-biblio li span { flex: 1; padding-top: 8px; overflow-wrap: anywhere; }
-  #souvenirs .icone, #f-biblio .icone { color: var(--texte2); font-size: 22px; }
-  .vide { color: var(--texte2); font-size: 14px; }
+  #souvenirs, #f-biblio { list-style: none; padding: 0; display: grid; gap: 0; }
+  #souvenirs li, #f-biblio li { display: flex; align-items: flex-start; gap: 8px; border-top: 1px dashed var(--line); font-size: 14px; color: var(--text-2); }
+  #souvenirs li:first-child, #f-biblio li:first-child { border-top: 0; }
+  #souvenirs li span, #f-biblio li span { flex: 1; padding-top: 12px; overflow-wrap: anywhere; }
+  #souvenirs .icone, #f-biblio .icone { color: var(--text-2); font-size: 22px; }
+  .vide { color: var(--text-2); font-size: 14px; }
   #confs { display: grid; gap: 10px; }
   .conf-passee { font: inherit; text-align: left; min-height: 48px; }
   #conf-grille { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 16px 4px; }
-  .conf-carte { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--carte); border: 1px solid var(--bord); border-radius: 12px; min-width: 0; }
-  .conf-carte .pastille { width: 40px; height: 40px; font-size: 14px; }
-  .conf-carte .pastille .emo { width: 22px; height: 22px; font-size: 14px; right: -8px; bottom: -8px; }
+  .conf-carte { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); border-radius: var(--radius); min-width: 0; transition: box-shadow .25s, opacity .25s; }
+  .conf-carte .pastille { width: 40px; height: 40px; }
   .conf-carte .texte { min-width: 0; }
-  .conf-carte .nom { font-weight: 600; color: var(--titre); }
-  .conf-carte .etat { color: var(--texte2); font-size: 12px; overflow-wrap: anywhere; }
-  .conf-carte.parle { border-color: var(--or); box-shadow: 0 0 0 2px var(--or); }
-  .conf-carte.erreur { border-color: var(--or); background: var(--av-fond); }
-  .conf-carte.erreur .etat { color: var(--av-texte); }
-  .bulle .qui { display: block; font-size: 12px; font-weight: 700; color: var(--texte2); margin-bottom: 2px; }
+  .conf-carte .nom { display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--text); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; display: inline-block; }
+  .conf-carte .etat { color: var(--text-2); font-size: 12px; overflow-wrap: anywhere; }
+  .conf-carte.parle { box-shadow: inset 0 0 0 2px var(--accent); background: var(--accent-soft); }
+  .conf-carte.parle .etat { color: var(--accent); font-weight: 500; }
+  .conf-carte.erreur { box-shadow: inset 0 0 0 1px var(--warn-line); background: var(--warn-bg); }
+  .conf-carte.erreur .etat { color: var(--warn-text); }
+  .bulle .qui { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--text-2); margin-bottom: 2px; }
+  .bulle.user .qui { color: inherit; }
   #conf-fil .bulle { max-width: 88%; }
-  .lien-outil { align-self: flex-start; min-height: 44px; margin: -2px 0 0 4px; padding: 8px 14px; border: 1px solid var(--bord); border-radius: 22px; background: var(--carte); color: var(--accent); font: inherit; font-weight: 700; cursor: pointer; text-align: left; max-width: 88%; }
+  .lien-outil { align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; margin: -4px 0 0; padding: 10px 14px; border: 0; border-radius: 12px; background: var(--accent-soft); color: var(--accent); font: inherit; font-size: 14.5px; font-weight: 500; cursor: pointer; text-align: left; max-width: 88%; overflow-wrap: anywhere; }
   .outil-bloc[hidden], #o-coach[hidden], #o-source[hidden], #f-outils-bloc[hidden] { display: none; }
-  .outil-bloc p, #o-etapes { color: var(--texte); line-height: 1.45; }
+  #o-nom { margin: 4px 0 0; font-size: 24px; font-weight: 600; letter-spacing: -.02em; }
+  .outil-bloc { padding: 14px 16px; background: var(--surface); border-radius: 16px; box-shadow: inset 0 0 0 1px var(--line); }
+  .outil-bloc h2 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+  .outil-bloc p, #o-etapes { color: var(--text); line-height: 1.5; font-size: 15px; }
   #o-etapes { padding-left: 22px; display: grid; gap: 6px; }
-  #o-coach { color: var(--texte2); }
-  #o-source { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: 700; }
+  #o-coach { color: var(--text-2); font-size: 14px; margin-top: -6px; }
+  #o-source { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: 600; }
   .outils-liste { list-style: none; padding: 0; display: grid; gap: 8px; }
   .outils-liste .bouton { width: 100%; text-align: left; min-height: 48px; }
-  #visionneuse { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.92); display: grid; place-items: center; cursor: zoom-out; }
+  #visionneuse { position: fixed; inset: 0; z-index: 25; background: rgba(8,9,10,.94); display: grid; place-items: center; cursor: zoom-out; }
   #visionneuse[hidden] { display: none; }
-  #visio-img { width: min(96vw, 90vh); aspect-ratio: 1; object-fit: contain; border-radius: 8px; }
-  #visio-fermer { position: absolute; top: calc(8px + env(safe-area-inset-top)); right: 8px; width: 48px; height: 48px; border: 0; border-radius: 50%; background: rgba(255,255,255,.18); color: #fff; font-size: 32px; line-height: 1; cursor: pointer; }
-  #feuille-partage { position: fixed; inset: 0; z-index: 15; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; justify-content: center; }
+  #visio-img { width: min(96vw, 90vh); aspect-ratio: 1; object-fit: contain; border-radius: 20px; }
+  #visio-fermer { position: absolute; top: calc(8px + env(safe-area-inset-top)); right: 8px; width: 48px; height: 48px; border: 0; border-radius: 50%; background: rgba(255,255,255,.16); color: #fff; display: grid; place-items: center; padding: 0; cursor: pointer; }
+  #visio-fermer svg { width: 22px; height: 22px; }
+  #feuille-partage { position: fixed; inset: 0; z-index: 16; background: var(--veil); display: flex; align-items: flex-end; justify-content: center; }
   #feuille-partage[hidden] { display: none; }
-  .feuille { width: 100%; max-width: 520px; max-height: 88dvh; overflow-y: auto; display: grid; gap: 10px; background: var(--fond); border-radius: 18px 18px 0 0; border-top: 3px solid var(--or); padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
+  .feuille { width: 100%; max-width: 520px; max-height: 88dvh; overflow-y: auto; display: grid; gap: 10px; background: var(--bg); border-radius: 22px 22px 0 0; border-top: 1px solid var(--line); box-shadow: var(--shadow-lg); padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
   .feuille p { overflow-wrap: anywhere; }
   #partage-liste { list-style: none; padding: 0; display: grid; gap: 8px; }
-  #partage-liste .carte { min-height: 56px; font: inherit; text-align: left; }
+  #partage-liste .carte { min-height: 64px; font: inherit; text-align: left; box-shadow: none; }
+  #partage-liste .carte:hover { background: var(--surface-2); }
+  #partage-liste .pastille { width: 44px; height: 44px; }
   #partage-liste .carte:disabled { opacity: .5; cursor: default; }
-  #alerte { position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); pointer-events: none; transform: translateX(-50%); max-width: 480px; width: calc(100% - 32px); z-index: 5; }
+  #alerte { position: fixed; left: 50%; bottom: calc(176px + env(safe-area-inset-bottom)); pointer-events: none; transform: translateX(-50%); max-width: 480px; width: calc(100% - 32px); z-index: 30; box-shadow: var(--shadow-lg); background: var(--primary); color: var(--on-primary); border: 0; border-radius: 14px; text-align: center; font-size: 14.5px; animation: rise .3s ease; }
+  /* ---------- Fiche du coach : en-tête et sections repliables (maquette) ---------- */
+  .pied[hidden] { display: none; }
+  #ecran-fiche .corps { grid-auto-rows: max-content; }
+  .fiche-head { display: flex; gap: 16px; align-items: center; }
+  .fiche-head .portrait { width: 92px; border-radius: 20px; box-shadow: var(--shadow); flex: none; }
+  .fiche-head .portrait .ph { font-size: 40px; }
+  .fiche-head .portrait.zoom { cursor: zoom-in; }
+  .fiche-id { flex: 1; min-width: 0; }
+  .fiche-id input { background: transparent; border: 0; border-bottom: 1px dashed var(--line); border-radius: 0; padding: 4px 0; min-height: 44px; }
+  .fiche-id input:focus { outline: 0; border-bottom: 1px solid var(--accent); }
+  .champ-nom { font-size: 24px; font-weight: 600; letter-spacing: -.02em; }
+  .fiche-id .coach-role { display: flex; width: 100%; }
+  .champ-role { font-size: 14px; color: var(--text-2); }
+  .list { background: var(--surface); border-radius: 16px; box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+  .list details + details { border-top: 1px solid var(--line); }
+  .list summary { list-style: none; display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 0 16px; cursor: pointer; }
+  .list summary::-webkit-details-marker { display: none; }
+  .list summary .ic { width: 36px; height: 36px; border-radius: 10px; background: var(--surface-2); display: grid; place-items: center; color: var(--text-2); flex: none; }
+  .list summary .ic svg { width: 18px; height: 18px; }
+  .list summary .t { flex: 1; min-width: 0; }
+  .list summary .t b { display: block; font-weight: 500; font-size: 15px; }
+  .list summary .t small { color: var(--text-3); font-size: 12.5px; }
+  .list summary .chev { width: 18px; height: 18px; color: var(--text-3); transition: transform .25s; flex: none; }
+  .list details[open] .chev { transform: rotate(90deg); }
+  .sec-corps { display: grid; gap: 10px; padding: 2px 16px 16px; }
+  .sec-corps h3 { font-size: 13px; font-weight: 600; color: var(--text-2); }
+  .bouton.discret { background: none; border: 0; box-shadow: none; font-weight: 500; font-size: 14px; color: var(--danger); margin-top: 8px; }
+  /* ---------- Accueil (carrousel, grand portrait) : repris de la maquette ---------- */
+  .topbar { display: flex; align-items: center; justify-content: space-between; height: 56px; padding: env(safe-area-inset-top) 8px 0; box-sizing: content-box; flex: none; }
+  .icon-btn { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--text); background: none; border: 0; cursor: pointer; padding: 0; }
+  .icon-btn:hover { background: var(--surface-2); }
+  .icon-btn svg { width: 22px; height: 22px; }
+  .brand { font-size: 15px; font-weight: 500; letter-spacing: .02em; color: var(--text-2); }
+  svg.i { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .strip { position: relative; display: flex; gap: 10px; overflow-x: auto; padding: 4px calc(50% - 25px) 6px; scrollbar-width: none; flex: none; cursor: grab; user-select: none; }
+  .strip::-webkit-scrollbar { display: none; }
+  .strip.dragging { cursor: grabbing; }
+  .chip { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 50px; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+  .chip .av { width: 42px; height: 42px; border-radius: 50%; overflow: hidden; position: relative; box-shadow: 0 0 0 1px var(--line); transition: transform .25s ease, box-shadow .25s ease, opacity .25s; opacity: .62; background: var(--surface-2); }
+  .chip .lbl { font-size: 12px; color: var(--text-3); max-width: 50px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color .25s; }
+  .chip[aria-current="true"] .av { opacity: 1; transform: scale(1.08); box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--text); }
+  .chip[aria-current="true"] .lbl { color: var(--text); font-weight: 500; }
+  .chip:hover .av { opacity: 1; }
+  .chip.add .av { display: grid; place-items: center; background: transparent; box-shadow: inset 0 0 0 1.5px var(--line); opacity: 1; color: var(--text-2); }
+  .chip.add svg { width: 22px; height: 22px; }
+  .av img, .portrait img { width: 100%; height: 100%; object-fit: cover; display: block; -webkit-user-drag: none; }
+  .strip .av img { pointer-events: none; }
+  .ph { width: 100%; height: 100%; display: grid; place-items: center; background: linear-gradient(160deg, var(--surface-2), var(--surface-3)); color: var(--text-2); font-weight: 300; }
+  .av .ph { font-size: 17px; }
+  .stage-wrap { position: relative; flex: 1; min-height: 0; display: flex; }
+  .stage { flex: 1; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; cursor: grab; user-select: none; }
+  .stage::-webkit-scrollbar { display: none; }
+  .stage.dragging { scroll-snap-type: none; cursor: grabbing; }
+  .slide { flex: 0 0 100%; min-width: 0; scroll-snap-align: center; scroll-snap-stop: always; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 8px 24px 0; text-align: center; container-type: size; }
+  .slide .portrait { flex: none; width: min(86cqw, calc((100cqh - 112px) * .8)); }
+  .portrait { aspect-ratio: 4 / 5; border-radius: 28px; overflow: hidden; position: relative; box-shadow: var(--shadow-lg); background: var(--surface-2); }
+  .portrait.zoom { cursor: zoom-in; }
+  .portrait .ph { font-size: 88px; letter-spacing: -.02em; }
+  .portrait .ph span { opacity: .9; }
+  .coach-name { margin: 14px 0 2px; font-size: 24px; font-weight: 600; letter-spacing: -.02em; max-width: 100%; overflow-wrap: anywhere; line-height: 1.15; }
+  .coach-role { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-2); max-width: 100%; }
+  .coach-role .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+  .coach-hook { margin: 8px 0 0; max-width: 290px; font-size: 15px; line-height: 1.5; color: var(--text-2); }
+  .chip { position: relative; }
+  .chip .cerveau { position: absolute; top: -2px; right: 0; font-size: 11px; line-height: 1; background: var(--surface); border-radius: 50%; padding: 2px; box-shadow: 0 0 0 1px var(--line); }
+  .coach-name .cerveau.grand { font-size: 15px; margin-left: 6px; vertical-align: 2px; opacity: .8; }
+  .coach-hook:empty { display: none; }
+  .vide-accueil { margin: auto; padding: 24px; text-align: center; color: var(--text-2); }
+  .nav-arrow { position: absolute; top: 38%; transform: translateY(-50%); width: 40px; height: 40px; border-radius: 50%; display: none; place-items: center; background: var(--surface); border: 0; box-shadow: var(--shadow); color: var(--text-2); z-index: 2; cursor: pointer; }
+  .nav-arrow svg { width: 18px; height: 18px; }
+  .nav-arrow.prev { left: 10px; } .nav-arrow.next { right: 10px; }
+  .nav-arrow:disabled { opacity: 0; pointer-events: none; }
+  @media (hover: hover) and (pointer: fine) { .nav-arrow { display: grid; } }
+  .actions { flex: none; padding: 8px 20px calc(10px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 4px; }
+  .actions .row { display: flex; gap: 8px; flex-wrap: nowrap; }
+  .actions .row.liens { justify-content: center; gap: 4px; }
+  .btn { min-height: 44px; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font: inherit; font-size: 15px; font-weight: 500; border: 0; cursor: pointer; transition: transform .15s ease, background .2s, opacity .2s; min-width: 0; }
+  .btn:active { transform: scale(.98); }
+  .btn svg { width: 18px; height: 18px; flex: none; }
+  .btn.primary { flex: 1; background: var(--primary); color: var(--on-primary); }
+  .btn.primary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .btn.secondary { flex: 1; background: var(--surface); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
+  .btn.secondary:hover { background: var(--surface-2); }
+  .btn.ghost { background: none; padding: 0 10px; font-size: 13.5px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .btn.ghost:hover { color: var(--text); }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .avert.petit { font-size: 13px; padding: 8px 12px; text-align: center; }
+  .securite { font-size: 11.5px; line-height: 1.35; color: var(--text-3); text-align: center; margin: 0; }
+  .voile-feuille { position: fixed; inset: 0; z-index: 15; background: var(--veil); display: flex; align-items: flex-end; justify-content: center; }
+  .voile-feuille[hidden] { display: none; }
+  /* ---------- Tiroir de menu, panneau du bas, Mon équipe : repris de la maquette ---------- */
+  .voile { position: fixed; inset: 0; background: var(--veil); opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; z-index: 20; }
+  .voile.show { opacity: 1; visibility: visible; transition: opacity .3s; }
+  .drawer { position: fixed; top: 0; bottom: 0; left: 0; width: 82%; max-width: 320px; background: var(--surface); z-index: 21; touch-action: pan-y;
+    transform: translateX(-102%); transition: transform .35s cubic-bezier(.2,.8,.2,1); display: flex; flex-direction: column; box-shadow: var(--shadow-lg); visibility: hidden; }
+  .drawer.open { transform: none; visibility: visible; }
+  .drawer:not(.open) { transition: transform .35s cubic-bezier(.2,.8,.2,1), visibility 0s .35s; }
+  .drawer.dragging { transition: none; }
+  .drawer-head { display: flex; align-items: center; justify-content: space-between; padding: max(env(safe-area-inset-top), 20px) 8px 12px 20px; }
+  .me { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .me .m-av { width: 40px; height: 40px; border-radius: 50%; background: var(--surface-2); display: grid; place-items: center; font-weight: 500; color: var(--text-2); flex: none; }
+  .me b { display: block; font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
+  .me small { color: var(--text-3); font-size: 12.5px; }
+  .menu { list-style: none; margin: 8px 0 0; padding: 0 10px; flex: 1; overflow-y: auto; }
+  .menu li + li.sep { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .menu button { width: 100%; min-height: 50px; display: flex; align-items: center; gap: 14px; padding: 0 12px; border-radius: 12px; font: inherit; font-size: 15px; text-align: left; color: var(--text); background: none; border: 0; cursor: pointer; }
+  .menu button:hover { background: var(--surface-2); }
+  .menu svg { width: 20px; height: 20px; color: var(--text-2); flex: none; }
+  .menu .count { margin-left: auto; font-size: 12.5px; color: var(--text-3); }
+  .menu .apropos { padding: 4px 14px 10px 46px; font-size: 13.5px; line-height: 1.45; color: var(--text-2); display: grid; gap: 4px; }
+  .menu .apropos[hidden] { display: none; }
+  .drawer-foot { padding: 14px 22px max(env(safe-area-inset-bottom), 20px); font-size: 12px; color: var(--text-3); border-top: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; }
+  .theme-mini { display: inline-flex; gap: 2px; background: var(--surface-2); border-radius: 999px; padding: 3px; }
+  .theme-mini button { min-height: 44px; min-width: 56px; padding: 0 12px; border-radius: 999px; font: inherit; font-size: 13px; color: var(--text-2); background: none; border: 0; cursor: pointer; }
+  .theme-mini button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+  .feuille { animation: monte .3s cubic-bezier(.2,.8,.2,1); }
+  @keyframes monte { from { transform: translateY(40px); opacity: 0; } }
+  .grabber { width: 36px; height: 4px; border-radius: 4px; background: var(--surface-3); margin: 0 auto 4px; }
+  .feuille h2 { margin: 0; font-size: 19px; letter-spacing: -.01em; }
+  .feuille p.sub { margin: 0 0 6px; font-size: 14px; color: var(--text-2); }
+  .feuille p.sub[hidden] { display: none; }
+  #panneau-corps { display: grid; gap: 12px; }
+  .liste-equipe { display: grid; gap: 8px; }
+  .membre { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+  .membre:hover { background: var(--surface-2); }
+  .membre .av { width: 44px; height: 44px; border-radius: 50%; overflow: hidden; flex: none; background: var(--surface-2); box-shadow: 0 0 0 1px var(--line); }
+  .membre .av .ph { font-size: 18px; }
+  .membre .texte { flex: 1; min-width: 0; }
+  .membre .nom { font-weight: 600; overflow-wrap: anywhere; }
+  .membre .role { display: flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--text-2); margin-top: 2px; overflow-wrap: anywhere; }
+  .membre .role .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+  .membre .cerveau { font-size: 16px; flex: none; }
+  .membre .fleche { color: var(--text-3); font-size: 22px; flex: none; }
+  #conf-aide { text-align: center; }
+  .pick { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .pick button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0; border-radius: 14px; min-height: 44px; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; min-width: 0; }
+  .pick .av { width: 52px; height: 52px; border-radius: 50%; overflow: hidden; position: relative; box-shadow: 0 0 0 1px var(--line); background: var(--surface-2); }
+  .pick .av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .pick .av .ph { font-size: 20px; }
+  .pick .lbl { font-size: 12px; color: var(--text-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pick .tick { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(20,22,25,.45); color: #fff; opacity: 0; transition: opacity .2s; }
+  .pick .tick svg { width: 22px; height: 22px; }
+  .pick button[aria-pressed="true"] .tick { opacity: 1; }
+  .pick button[aria-pressed="true"] .lbl { color: var(--text); font-weight: 500; }
+  .pick button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
@@ -142,52 +343,104 @@
 <section id="ecran-chargement" class="ecran actif"><p id="chargement-texte">Chargement…</p></section>
 
 <section id="ecran-liste" class="ecran">
-  <header><h1>Mon équipe</h1><button class="icone" id="vers-reglages" aria-label="Réglages">⚙</button></header>
-  <div class="corps">
-    <div class="avert">Coachs, pas des pros. En cas de détresse : 3114 (gratuit, 24 h/24) ou 15.</div>
-    <button id="bandeau" class="avert" hidden>Ajoute ta clé Gemini dans Réglages.</button>
-    <div id="liste"></div>
-    <button class="bouton second" id="ajouter" type="button">+ Ajouter un coach</button>
-    <h2 id="confs-titre" hidden>Conférences passées</h2>
-    <div id="confs"></div>
+  <div class="topbar">
+    <button class="icon-btn" id="vers-menu" type="button" aria-label="Menu">
+      <svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+    </button>
+    <span class="brand">Avatar Coach</span>
+    <button class="icon-btn" id="bascule-theme" type="button" aria-label="Passer en mode sombre">
+      <svg class="i" viewBox="0 0 24 24" id="icone-theme"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+    </button>
   </div>
-  <div class="pied">
-    <button class="bouton" id="appeler" type="button" disabled>Appeler</button>
-    <button class="bouton second" id="conference" type="button" disabled>Conférence</button>
+  <nav class="strip" id="strip" aria-label="Choisir un coach"></nav>
+  <div class="stage-wrap">
+    <button class="nav-arrow prev" id="prec" type="button" aria-label="Coach précédent"><svg class="i" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <div class="stage" id="stage" role="region" aria-roledescription="carrousel" aria-label="Portrait du coach sélectionné" tabindex="0"></div>
+    <button class="nav-arrow next" id="suiv" type="button" aria-label="Coach suivant"><svg class="i" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+  </div>
+  <div class="actions">
+    <button id="bandeau" class="avert petit" hidden>Ajoute ta clé Gemini dans Réglages.</button>
+    <div class="row">
+      <button class="btn primary" id="appeler" type="button">
+        <svg class="i" viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        <span id="appeler-texte">Appeler</span>
+      </button>
+      <button class="btn secondary" id="conference" type="button" aria-describedby="conf-aide" style="flex:0 0 auto;padding:0 18px">
+        <svg class="i" viewBox="0 0 24 24"><circle cx="9" cy="9" r="3"/><circle cx="17" cy="10" r="2.5"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M14 19a4 4 0 0 1 7 0"/></svg>
+        Conférence
+      </button>
+    </div>
+    <div class="msg" id="conf-aide" hidden>Il faut au moins 2 coachs pour une conférence.</div>
+    <div class="row liens">
+      <button class="btn ghost" id="voir-fiche" type="button">Voir la fiche ›</button>
+    </div>
+    <p class="securite">Coachs, pas des pros. En cas de détresse : 3114 (gratuit, 24 h/24) ou 15.</p>
+  </div>
+</section>
+
+<section id="ecran-monequipe" class="ecran">
+  <header>
+    <button class="icone" id="monequipe-retour" type="button" aria-label="Retour à l'accueil">‹</button>
+    <h1>Mon équipe</h1>
+  </header>
+  <div class="corps">
+    <p class="vide" id="monequipe-vide" hidden>Aucun coach pour le moment.</p>
+    <div id="monequipe-liste" class="liste-equipe"></div>
+    <button class="bouton" id="monequipe-ajouter" type="button">Ajouter un coach</button>
+  </div>
+</section>
+
+<section id="ecran-confpassees" class="ecran">
+  <header>
+    <button class="icone" id="confpassees-retour" type="button" aria-label="Retour à l'accueil">‹</button>
+    <h1>Conférences passées</h1>
+  </header>
+  <div class="corps">
+    <p class="vide" id="confs-vide">Aucune conférence pour le moment.</p>
+    <div id="confs"></div>
   </div>
 </section>
 
 <section id="ecran-chat" class="ecran">
-  <header>
-    <button class="icone" id="retour" aria-label="Retour à la liste">‹</button>
-    <div id="pastille" class="pastille"></div>
-    <div id="titre"><div class="nom"></div><div class="etat"></div><div class="secours-voix" id="voix-secours" hidden>voix de secours</div></div>
-    <button class="icone" id="voix" type="button" aria-pressed="true" aria-label="Couper la voix">🔊</button>
-    <button class="icone" id="vers-fiche" aria-label="Modifier la fiche">✎</button>
+  <header class="subbar">
+    <button class="icon-btn" id="retour" type="button" aria-label="Retour à la liste"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <div class="who">
+      <div id="pastille" class="pastille"></div>
+      <div id="titre"><b class="nom"></b><span class="status"><i></i><span class="etat"></span></span><span class="secours-voix" id="voix-secours" hidden>voix de secours</span></div>
+    </div>
+    <button class="icon-btn" id="voix" type="button" aria-pressed="true" aria-label="Couper la voix"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
+    <button class="icon-btn" id="vers-fiche" type="button" aria-label="Modifier la fiche"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></button>
   </header>
   <div id="fil" aria-live="polite"></div>
   <div id="souvenir" class="souvenir" hidden></div>
-  <form id="saisie">
-    <input id="message" autocomplete="off" placeholder="Écris un message…" aria-label="Message">
-    <button class="micro" id="micro" type="button" aria-label="Dicter un message" aria-pressed="false">🎤</button>
-    <button class="bouton" id="envoyer" type="submit">Envoyer</button>
+  <form class="composer" id="saisie" autocomplete="off">
+    <div class="field">
+      <input id="message" autocomplete="off" placeholder="Écris un message…" aria-label="Message">
+      <button class="send" id="envoyer" type="submit" aria-label="Envoyer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    </div>
+    <span class="sr-seul" id="ecoute-annonce" role="status"></span>
+    <div class="listening" id="ecoute" role="button" tabindex="0"><span class="bars" aria-hidden="true"><span></span><span></span><span></span><span></span></span>Je t'écoute… touche pour finir</div>
+    <button class="micro" id="micro" type="button" aria-label="Dicter un message" aria-pressed="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
   </form>
   <div class="pied bas"><button class="bouton second" id="terminer" type="button">Terminer la séance</button></div>
 </section>
 
 <section id="ecran-conference" class="ecran">
-  <header>
-    <button class="icone" id="conf-retour" aria-label="Retour à la liste">‹</button>
-    <h1>Conférence</h1>
-    <span class="secours-voix" id="conf-voix-secours" hidden>voix de secours</span>
-    <button class="icone" id="conf-voix" type="button" aria-pressed="true" aria-label="Couper la voix">🔊</button>
+  <header class="subbar">
+    <button class="icon-btn" id="conf-retour" type="button" aria-label="Retour à la liste"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <div class="who"><h1>Conférence</h1><span class="secours-voix" id="conf-voix-secours" hidden>voix de secours</span></div>
+    <button class="icon-btn" id="conf-voix" type="button" aria-pressed="true" aria-label="Couper la voix"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
   </header>
   <div id="conf-grille"></div>
   <div id="conf-fil" aria-live="polite"></div>
-  <form id="conf-saisie">
-    <input id="conf-message" autocomplete="off" placeholder="Sur quoi veux-tu discuter ?" aria-label="Message">
-    <button class="micro" id="conf-micro" type="button" aria-label="Dicter un message" aria-pressed="false">🎤</button>
-    <button class="bouton" id="conf-envoyer" type="submit">Envoyer</button>
+  <form class="composer" id="conf-saisie" autocomplete="off">
+    <div class="field">
+      <input id="conf-message" autocomplete="off" placeholder="Sur quoi veux-tu discuter ?" aria-label="Message">
+      <button class="send" id="conf-envoyer" type="submit" aria-label="Envoyer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    </div>
+    <span class="sr-seul" id="conf-ecoute-annonce" role="status"></span>
+    <div class="listening" id="conf-ecoute" role="button" tabindex="0"><span class="bars" aria-hidden="true"><span></span><span></span><span></span><span></span></span>Je t'écoute… touche pour finir</div>
+    <button class="micro" id="conf-micro" type="button" aria-label="Dicter un message" aria-pressed="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
   </form>
   <div class="pied bas">
     <button class="bouton second" id="conf-reagir" type="button" disabled>Faire réagir les autres</button>
@@ -196,7 +449,10 @@
 </section>
 
 <section id="ecran-fiche" class="ecran">
-  <header><h1>Fiche</h1></header>
+  <header>
+    <button class="icone" id="fiche-retour" type="button" aria-label="Retour">‹</button>
+    <h1>Fiche</h1>
+  </header>
   <div class="corps">
     <div class="avert" id="f-maj" hidden>
       <div id="f-maj-texte">Une nouvelle version de cette fiche est disponible</div>
@@ -207,51 +463,96 @@
         <button class="bouton second" id="f-maj-garder" type="button">Garder la mienne</button>
       </div>
     </div>
-    <div class="rang">
-      <div id="f-photo" class="pastille grande"></div>
-      <button class="bouton second" id="f-choisir" type="button">Choisir une photo</button>
-      <button class="bouton second" id="f-creer" type="button">Créer un portrait</button>
-      <input id="f-fichier" type="file" accept="image/*" hidden>
-    </div>
-    <div class="msg" id="f-msg" role="status"></div>
-    <div class="portrait-panel" id="f-portrait" hidden>
-      <label>Description du portrait<textarea id="f-portrait-desc" rows="3" maxlength="450"></textarea></label>
-      <div class="msg" id="f-portrait-compte" aria-live="off">0 / 450</div>
-      <img class="apercu" id="f-portrait-img" alt="Aperçu du portrait" hidden>
-      <div class="msg" id="f-portrait-msg" role="status"></div>
-      <div class="rang">
-        <button class="bouton" id="f-portrait-gen" type="button">Générer</button>
-        <button class="bouton" id="f-portrait-garder" type="button" hidden>Garder</button>
-        <button class="bouton second" id="f-portrait-refaire" type="button" hidden>Recommencer</button>
-        <button class="bouton second" id="f-portrait-fermer" type="button">Fermer</button>
+    <div class="fiche-head">
+      <div id="f-photo" class="portrait"></div>
+      <div class="fiche-id">
+        <input id="f-nom" class="champ-nom" aria-label="Nom" placeholder="Nom">
+        <div class="coach-role"><span class="dot" id="f-point"></span><input id="f-lien" class="champ-role" aria-label="Rôle" placeholder="Rôle"></div>
       </div>
     </div>
-    <label>Nom<input id="f-nom"></label>
-    <label>Rôle<input id="f-lien"></label>
-    <label>Fiche (texte libre)<textarea id="f-fiche"></textarea></label>
-    <label>Voix<select id="f-voix"></select></label>
-    <label>Description de la voix<input id="f-voix-desc" placeholder="ex. posée, un peu rieuse"></label>
-    <div id="f-outils-bloc" hidden>
-      <h2>Sa boîte à outils</h2>
-      <ul class="outils-liste" id="f-outils"></ul>
+    <div class="list">
+      <details id="s-caractere" open>
+        <summary>
+          <span class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="8" r="4"/></svg></span>
+          <span class="t"><b>Caractère</b><small id="s-caractere-sub">Le texte de sa fiche, à modifier</small></span>
+          <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        </summary>
+        <div class="sec-corps">
+          <label>Fiche (texte libre)<textarea id="f-fiche"></textarea></label>
+        </div>
+      </details>
+      <details id="f-outils-bloc" hidden>
+        <summary>
+          <span class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg></span>
+          <span class="t"><b>Boîte à outils</b><small id="f-outils-sub"></small></span>
+          <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        </summary>
+        <div class="sec-corps">
+          <ul class="outils-liste" id="f-outils"></ul>
+        </div>
+      </details>
+      <details id="f-biblio-bloc">
+        <summary>
+          <span class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/></svg></span>
+          <span class="t"><b>Bibliothèque</b><small id="f-biblio-sub"></small></span>
+          <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        </summary>
+        <div class="sec-corps">
+          <ul id="f-biblio"></ul>
+          <div class="avert" id="f-biblio-avert" hidden>Ta bibliothèque dépasse 20 Mo : le téléphone risque d'être à l'étroit. Supprime des documents dont tu n'as plus besoin.</div>
+          <div class="rang">
+            <button class="bouton second" id="f-biblio-ajouter" type="button">+ Ajouter</button>
+            <button class="bouton second" id="f-biblio-coller" type="button">Coller un texte</button>
+            <input id="f-biblio-fichier" type="file" accept=".pdf,.txt,.md,text/plain,application/pdf" hidden>
+          </div>
+          <div class="msg" id="f-biblio-msg" role="status"></div>
+        </div>
+      </details>
+      <details id="s-souvenirs">
+        <summary>
+          <span class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10z"/></svg></span>
+          <span class="t"><b>Souvenirs</b><small id="s-souvenirs-sub"></small></span>
+          <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        </summary>
+        <div class="sec-corps">
+          <h3 id="f-titre-souvenirs"></h3>
+          <ul id="souvenirs"></ul>
+          <button class="bouton second" id="f-annuler-mem" type="button" hidden>Annuler la dernière mise à jour</button>
+        </div>
+      </details>
+      <details id="s-voix">
+        <summary>
+          <span class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>
+          <span class="t"><b>Voix et photo</b><small id="s-voix-sub"></small></span>
+          <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        </summary>
+        <div class="sec-corps">
+          <div class="rang">
+            <button class="bouton second" id="f-choisir" type="button">Choisir une photo</button>
+            <button class="bouton second" id="f-creer" type="button">Créer un portrait</button>
+            <input id="f-fichier" type="file" accept="image/*" hidden>
+          </div>
+          <div class="msg" id="f-msg" role="status"></div>
+          <div class="portrait-panel" id="f-portrait" hidden>
+            <label>Description du portrait<textarea id="f-portrait-desc" rows="3" maxlength="450"></textarea></label>
+            <div class="msg" id="f-portrait-compte" aria-live="off">0 / 450</div>
+            <img class="apercu" id="f-portrait-img" alt="Aperçu du portrait" hidden>
+            <div class="msg" id="f-portrait-msg" role="status"></div>
+            <div class="rang">
+              <button class="bouton" id="f-portrait-gen" type="button">Générer</button>
+              <button class="bouton" id="f-portrait-garder" type="button" hidden>Garder</button>
+              <button class="bouton second" id="f-portrait-refaire" type="button" hidden>Recommencer</button>
+              <button class="bouton second" id="f-portrait-fermer" type="button">Fermer</button>
+            </div>
+          </div>
+          <label>Voix<select id="f-voix"></select></label>
+          <label>Description de la voix<input id="f-voix-desc" placeholder="ex. posée, un peu rieuse"></label>
+        </div>
+      </details>
     </div>
-    <div id="f-biblio-bloc">
-      <h2>Sa bibliothèque</h2>
-      <ul id="f-biblio"></ul>
-      <div class="avert" id="f-biblio-avert" hidden>Ta bibliothèque dépasse 20 Mo : le téléphone risque d'être à l'étroit. Supprime des documents dont tu n'as plus besoin.</div>
-      <div class="rang">
-        <button class="bouton second" id="f-biblio-ajouter" type="button">+ Ajouter</button>
-        <button class="bouton second" id="f-biblio-coller" type="button">Coller un texte</button>
-        <input id="f-biblio-fichier" type="file" accept=".pdf,.txt,.md,text/plain,application/pdf" hidden>
-      </div>
-      <div class="msg" id="f-biblio-msg" role="status"></div>
-    </div>
-    <h2 id="f-titre-souvenirs"></h2>
-    <ul id="souvenirs"></ul>
-    <button class="bouton second" id="f-annuler-mem" type="button" hidden>Annuler la dernière mise à jour</button>
-    <button class="bouton second danger" id="f-supprimer" type="button">Supprimer ce coach</button>
+    <button class="bouton second danger discret" id="f-supprimer" type="button">Supprimer ce coach</button>
   </div>
-  <div class="pied">
+  <div class="pied" id="fiche-pied" hidden>
     <button class="bouton second" id="fiche-annuler" type="button">Annuler</button>
     <button class="bouton" id="fiche-ok" type="button">Enregistrer</button>
   </div>
@@ -293,23 +594,44 @@
 <section id="ecran-reglages" class="ecran">
   <header><h1>Réglages</h1></header>
   <div class="corps">
-    <div class="avert" id="r-gratuite">Clé gratuite : Google peut lire tes échanges.</div>
-    <label class="case"><input type="checkbox" id="r-payante"> J'utilise une clé payante</label>
-    <label>Clé Gemini<input id="r-cle" type="password" autocomplete="off"></label>
-    <h2>Service portraits</h2>
-    <label>Adresse du service<input id="r-portrait-url" type="url" autocomplete="off" inputmode="url"></label>
-    <label>Mot de passe du service<input id="r-portrait-mdp" type="password" autocomplete="off"></label>
-    <label>Ton prénom<input id="r-prenom"></label>
-    <label>Ce que tous savent<textarea id="r-commun" rows="8"></textarea></label>
-    <h2>Coachs</h2>
-    <div class="avert" id="r-rappel" hidden>Pense à sauvegarder tes coachs (Exporter).</div>
-    <div class="rang">
-      <button class="bouton second" id="exporter" type="button">Exporter</button>
-      <button class="bouton second" id="importer" type="button">Importer</button>
-      <input id="fichier" type="file" accept=".json,application/json,text/plain" hidden>
+    <div class="bloc">
+      <h2>Clé Gemini</h2>
+      <div class="avert" id="r-gratuite">Clé gratuite : Google peut lire tes échanges.</div>
+      <label class="case"><input type="checkbox" id="r-payante"> J'utilise une clé payante</label>
+      <label>Clé Gemini<input id="r-cle" type="password" autocomplete="off"></label>
     </div>
-    <div class="msg" id="r-msg" role="status"></div>
-    <button class="bouton second" id="effacer" type="button">Effacer les conversations</button>
+    <div class="bloc">
+      <h2>Apparence</h2>
+      <div class="choix-theme" role="group" aria-label="Thème">
+        <button class="bouton second" type="button" data-theme-choix="auto" aria-pressed="false">Automatique</button>
+        <button class="bouton second" type="button" data-theme-choix="clair" aria-pressed="false">Clair</button>
+        <button class="bouton second" type="button" data-theme-choix="sombre" aria-pressed="false">Sombre</button>
+      </div>
+    </div>
+    <div class="bloc">
+      <h2>Toi</h2>
+      <label>Ton prénom<input id="r-prenom"></label>
+      <label>Ce que tous savent<textarea id="r-commun" rows="8"></textarea></label>
+    </div>
+    <div class="bloc">
+      <h2>Service portraits</h2>
+      <label>Adresse du service<input id="r-portrait-url" type="url" autocomplete="off" inputmode="url"></label>
+      <label>Mot de passe du service<input id="r-portrait-mdp" type="password" autocomplete="off"></label>
+    </div>
+    <div class="bloc">
+      <h2 id="r-sauvegarde">Sauvegarde des coachs</h2>
+      <div class="avert" id="r-rappel" hidden>Pense à sauvegarder tes coachs (Exporter).</div>
+      <div class="rang">
+        <button class="bouton second" id="exporter" type="button">Exporter</button>
+        <button class="bouton second" id="importer" type="button">Importer</button>
+        <input id="fichier" type="file" accept=".json,application/json,text/plain" hidden>
+      </div>
+      <div class="msg" id="r-msg" role="status"></div>
+    </div>
+    <div class="bloc">
+      <h2>Conversations</h2>
+      <button class="bouton second danger" id="effacer" type="button">Effacer les conversations</button>
+    </div>
   </div>
   <div class="pied">
     <button class="bouton second" id="reglages-annuler" type="button">Annuler</button>
@@ -317,15 +639,57 @@
   </div>
 </section>
 
-<div id="visionneuse" hidden>
+<!-- Tiroir de menu (ouvert par ☰) -->
+<div class="voile" id="voile-menu"></div>
+<aside class="drawer" id="menu" aria-label="Menu" aria-hidden="true">
+  <div class="drawer-head">
+    <div class="me"><div class="m-av" id="menu-initiale">N</div><div><b id="menu-prenom">Nico</b><small id="menu-equipe"></small></div></div>
+    <button class="icon-btn" id="menu-fermer" type="button" aria-label="Fermer le menu">
+      <svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <ul class="menu">
+    <li><button type="button" id="menu-equipe-b"><svg class="i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 19a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14a4.5 4.5 0 0 1 5 5"/></svg>Mon équipe<span class="count" id="menu-n-equipe"></span></button></li>
+    <li><button type="button" id="menu-confs"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Conférences passées<span class="count" id="menu-n-confs"></span></button></li>
+    <li><button type="button" id="menu-ajout"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Ajouter un coach</button></li>
+    <li class="sep"><button type="button" id="menu-reglages"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Réglages</button></li>
+    <li><button type="button" id="menu-sauvegarde"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>Exporter / importer</button></li>
+    <li><button type="button" id="menu-apropos" aria-expanded="false" aria-controls="menu-apropos-texte"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>À propos</button></li>
+    <li class="apropos" id="menu-apropos-texte" hidden>
+      <p><b>Avatar Coach</b> · version <span id="menu-version"></span></p>
+      <p>Les coachs sont fictifs : ce ne sont pas des professionnels.</p>
+      <p>En cas de détresse : 3114 (gratuit, 24 h/24) ou 15.</p>
+    </li>
+  </ul>
+  <div class="drawer-foot">
+    <span>Apparence</span>
+    <div class="theme-mini" role="group" aria-label="Apparence">
+      <button type="button" data-theme-set="clair" aria-pressed="false">Clair</button>
+      <button type="button" data-theme-set="sombre" aria-pressed="false">Sombre</button>
+    </div>
+  </div>
+</aside>
+
+<!-- Panneau du bas réutilisable (ctx.ouvrirPanneau) -->
+<div id="panneau" class="voile-feuille" hidden>
+  <div class="feuille" role="dialog" aria-modal="true" aria-labelledby="panneau-titre">
+    <div class="grabber"></div>
+    <h2 id="panneau-titre"></h2>
+    <p class="sub" id="panneau-sous" hidden></p>
+    <div id="panneau-corps"></div>
+  </div>
+</div>
+
+<div id="visionneuse" role="dialog" aria-modal="true" aria-label="Photo en grand" hidden>
   <img id="visio-img" alt="">
-  <button id="visio-fermer" type="button" aria-label="Fermer">×</button>
+  <button id="visio-fermer" type="button" aria-label="Fermer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
 </div>
 
 <div id="feuille-partage" hidden>
   <div class="feuille" role="dialog" aria-modal="true" aria-labelledby="partage-titre">
+    <div class="grabber"></div>
     <h2 id="partage-titre">Ajouter à la bibliothèque de…</h2>
-    <p id="partage-quoi"></p>
+    <p class="sub" id="partage-quoi"></p>
     <ul id="partage-liste"></ul>
     <div class="msg" id="partage-msg" role="status"></div>
     <button class="bouton second" id="partage-annuler" type="button">Annuler</button>

@@ -96,14 +96,21 @@ export function initConference(ctx) {
 
   // ---------- Dessin ----------
 
+  // La couleur du coach se réduit à un point.
+  function pointCouleur(a) {
+    const p = document.createElement("i");
+    p.className = "dot"; p.style.background = a.couleur; p.setAttribute("aria-hidden", "true");
+    return p;
+  }
+
   function bulleCoach(m, classe = "") {
     const a = ctx.coachDe(m.coach);
     const d = document.createElement("div");
     d.className = `bulle avatar ${classe}`.trim();
-    if (a) d.style.borderLeft = `4px solid ${a.couleur}`;
     const qui = document.createElement("span");
     qui.className = "qui";
-    qui.textContent = a ? prenomDe(a.nom) : m.coach;
+    if (a) qui.append(pointCouleur(a));
+    qui.append(document.createTextNode(a ? prenomDe(a.nom) : m.coach));
     d.append(qui, document.createTextNode(m.texte));
     return d;
   }
@@ -139,7 +146,7 @@ export function initConference(ctx) {
       texte.className = "texte";
       const nom = document.createElement("div");
       nom.className = "nom";
-      nom.textContent = prenomDe(a.nom);
+      nom.append(pointCouleur(a), document.createTextNode(prenomDe(a.nom)));
       const etat = document.createElement("div");
       etat.className = "etat";
       const erreur = erreurs.find((r) => r.coach === a.id);
@@ -206,9 +213,12 @@ export function initConference(ctx) {
 
   // ---------- Dictée au micro ----------
   const dictee = creerDictee({
-    ctx, champ: $("conf-message"), bouton: $("conf-micro"), ecran: "conference", contexte: () => confId, majSaisie: dessinerSaisie,
+    ctx, champ: $("conf-message"), bouton: $("conf-micro"), annonce: $("conf-ecoute-annonce"), ecran: "conference", contexte: () => confId, majSaisie: dessinerSaisie,
     avantEcoute: () => { voix.arreter(); voix.deverrouiller(); },
   });
+
+  $("conf-ecoute").onclick = () => $("conf-micro").click();
+  $("conf-ecoute").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("conf-micro").click(); } };
 
   // ---------- Un tour ----------
 

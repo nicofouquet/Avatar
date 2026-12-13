@@ -25,6 +25,11 @@ export const pauserResumes = (maintenant = Date.now(), duree = PAUSE_RESUME) => 
 export const reprendreResumes = () => { pasDeResumeAvant = 0; };
 export const prenomDe = (nom) => String(nom).split(/\s+/)[0] || String(nom);
 
+const SVG = (d) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const HAUT_PARLEUR = '<path d="M4 9v6h4l5 4V5L8 9z"/>';
+const ICONE_VOIX = SVG(`${HAUT_PARLEUR}<path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>`);
+const ICONE_MUET = SVG(`${HAUT_PARLEUR}<path d="M17 9l5 6M22 9l-5 6"/>`);
+
 const MICRO = {
   refuse: "Micro indisponible, écris ton message",
   rien: "Je n'ai rien entendu, réessaie.",
@@ -35,14 +40,16 @@ const MICRO = {
 // (message envoyé, autre coach ou conférence, écran quitté, appli en arrière-plan) est ignorée.
 //  - champ, bouton : éléments du formulaire ; ecran : nom de l'écran où la dictée est valable ;
 //  - contexte() : valeur qui change quand on passe à un autre coach ou une autre conférence ;
+//  - annonce : élément role="status" toujours présent, qui reçoit « Je t'écoute… » pour les lecteurs d'écran ;
 //  - majSaisie() : appelé quand l'état d'écoute change (pour redessiner placeholder et boutons).
-export function creerDictee({ ctx, champ, bouton, ecran, contexte = () => null, majSaisie = () => {}, avantEcoute = () => {} }) {
+export function creerDictee({ ctx, champ, bouton, ecran, contexte = () => null, majSaisie = () => {}, avantEcoute = () => {}, annonce = null }) {
   const dictee = micro();
   let ecoute = 0, enEcoute = false;
 
   function dessiner() {
     bouton.setAttribute("aria-pressed", String(enEcoute));
     bouton.setAttribute("aria-label", enEcoute ? "Arrêter la dictée" : "Dicter un message");
+    if (annonce) annonce.textContent = enEcoute ? "Je t'écoute…" : ""; // conteneur toujours présent : annoncé par les lecteurs d'écran
     majSaisie();
   }
 
@@ -84,7 +91,12 @@ export function creerDictee({ ctx, champ, bouton, ecran, contexte = () => null, 
     } catch (e) {
       if (valide()) { ecrire(avant); if (e !== "annule") ctx.alerte(MICRO[e] || MICRO.erreur); }
     } finally {
-      if (mon === ecoute) { enEcoute = false; dessiner(); }
+      if (mon === ecoute) {
+        enEcoute = false; dessiner();
+        // fin de dictée : souris/clavier -> retour dans le champ ; au doigt -> sur le bouton micro (pas de clavier ouvert)
+        const fin = globalThis.matchMedia && globalThis.matchMedia("(pointer: fine)").matches ? champ : bouton;
+        fin.focus({ preventScroll: true });
+      }
     }
   };
 
@@ -149,7 +161,7 @@ export function creerVoixEcran({ ctx, bouton, indicateur, ecran, contexte = () =
     const on = actif();
     bouton.setAttribute("aria-pressed", String(on));
     bouton.setAttribute("aria-label", on ? "Couper la voix" : "Activer la voix");
-    bouton.textContent = on ? "🔊" : "🔇";
+    bouton.innerHTML = on ? ICONE_VOIX : ICONE_MUET;
     if (!on) indicateur.hidden = true;
   }
   const arreter = () => file.arreter();

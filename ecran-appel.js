@@ -64,10 +64,12 @@ export function initAppel(ctx) {
 
   // ---------- Dictée au micro ----------
   const dictee = creerDictee({
-    ctx, champ: $("message"), bouton: $("micro"), ecran: "chat", contexte: () => ctx.actuelId, majSaisie: dessinerSaisie,
+    ctx, champ: $("message"), bouton: $("micro"), annonce: $("ecoute-annonce"), ecran: "chat", contexte: () => ctx.actuelId, majSaisie: dessinerSaisie,
     avantEcoute: () => { voix.arreter(); voix.deverrouiller(); },
   });
   const couperMicro = dictee.couper;
+  $("ecoute").onclick = () => $("micro").click();
+  $("ecoute").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("micro").click(); } };
 
   function afficher() { couperMicro(); voix.arreter(); voix.dessiner(); entete(); dessinerFil(); dessinerSaisie(); }
   const redessiner = () => { if (ctx.actuelId) { dessinerFil(); dessinerSaisie(); } };

@@ -15,7 +15,16 @@ export function initReglages(ctx) {
     $("r-rappel").hidden = !(Number.isNaN(quand) || Date.now() - quand > TRENTE_JOURS);
   }
 
-  function ouvrir() {
+  // Thème : l'aperçu est immédiat, le choix n'est gardé qu'à « Enregistrer » ; en quittant l'écran, le thème enregistré revient.
+  let themeChoisi = "auto";
+  const montrerTheme = () => document.querySelectorAll("[data-theme-choix]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.themeChoix === themeChoisi)));
+  document.querySelectorAll("[data-theme-choix]").forEach((b) => {
+    b.onclick = () => { themeChoisi = b.dataset.themeChoix; montrerTheme(); ctx.appliquerTheme(themeChoisi); };
+  });
+  ctx.surEcran((nom) => { if (nom !== "reglages") ctx.appliquerTheme(); });
+
+  // section : "sauvegarde" fait défiler jusqu'à Exporter / Importer (entrée « Exporter / importer » du menu).
+  function ouvrir(section) {
     const etat = ctx.etat;
     $("r-cle").value = etat.reglages.cle;
     $("r-prenom").value = etat.reglages.prenom;
@@ -23,9 +32,12 @@ export function initReglages(ctx) {
     $("r-portrait-mdp").value = etat.reglages.portraitMotDePasse || "";
     $("r-commun").value = etat.commun;
     $("r-payante").checked = !!etat.reglages.clePayante;
+    themeChoisi = ["clair", "sombre"].includes(etat.reglages.theme) ? etat.reglages.theme : "auto";
+    montrerTheme();
     $("r-msg").textContent = "";
     rappels();
     ctx.aller("reglages");
+    if (section === "sauvegarde") requestAnimationFrame(() => $("r-sauvegarde").scrollIntoView({ block: "start" }));
   }
 
   $("r-payante").onchange = rappels;
@@ -38,6 +50,7 @@ export function initReglages(ctx) {
     etat.reglages.portraitUrl = url === URL_PORTRAITS ? "" : url; // l'adresse par défaut n'est pas figée : celle du code reste valable
     etat.reglages.portraitMotDePasse = $("r-portrait-mdp").value.trim();
     etat.reglages.clePayante = $("r-payante").checked;
+    etat.reglages.theme = themeChoisi;
     etat.commun = $("r-commun").value;
     ctx.retour(false);
     await ctx.sauver();

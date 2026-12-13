@@ -11,9 +11,12 @@ import { initReglages } from "./ecran-reglages.js";
 import { initOutil } from "./ecran-outil.js";
 import { initColler } from "./ecran-coller.js";
 import { initPartage } from "./ecran-partage.js";
+import { initMenu } from "./ecran-menu.js";
 import { messageDePartage } from "./partage.js";
+import { visage } from "./visage.js";
+import { appliquerTheme, basculer } from "./theme.js";
 
-const EMOJI = { neutre: "🙂", joie: "😄", rire: "😂", surprise: "😮", tristesse: "😢", reflexion: "🤔", agacement: "😤" };
+const ETATS_TITRE = { neutre: "à l'écoute", joie: "sourit", rire: "rit", surprise: "est surpris·e", tristesse: "est touché·e", reflexion: "réfléchit", agacement: "fronce les sourcils" };
 const MEMOIRE_PLEINE = "Mémoire du téléphone pleine : efface des conversations.";
 
 const $ = (id) => document.getElementById(id);
@@ -27,6 +30,19 @@ navigator.storage?.persist?.().catch(() => {});
 
 const initiales = (nom) => nom.split(/\s+/).filter(Boolean).map((m) => m[0]).slice(0, 2).join("").toUpperCase();
 
+
+// Thème : « auto » suit le téléphone, y compris s'il change pendant l'utilisation. apercu : choix non enregistré (écran Réglages).
+const sombreTel = window.matchMedia("(prefers-color-scheme: dark)");
+function appliquerThemeCourant(apercu) {
+  appliquerTheme(document.documentElement, apercu ?? etat?.reglages?.theme, sombreTel.matches);
+}
+sombreTel.addEventListener("change", () => appliquerThemeCourant());
+// Bascule rapide de la barre d’accueil : l’inverse du thème affiché, enregistré puis appliqué.
+function basculerTheme() {
+  etat.reglages.theme = basculer(etat.reglages.theme, sombreTel.matches);
+  appliquerThemeCourant();
+  sauver(true);
+}
 let ecranCourant = "chargement", sansConfirmer = false;
 
 const ecouteursEcran = [];
@@ -36,26 +52,18 @@ function montrer(nom) {
   document.querySelectorAll(".ecran").forEach((e) => e.classList.toggle("actif", e.id === `ecran-${nom}`));
 }
 
-// Photo ronde si le coach en a une (data-URL image ou chemin portraits/…), sinon pastille de couleur avec initiales.
+// Visage rond du coach : photo si valide, sinon initiale sur dégradé gris (la couleur du coach n'est qu'un point ailleurs).
+// L'émotion n'est plus une pastille : elle se lit dans l'état écrit (« sourit », « réfléchit »…).
 // agrandissable : un appui sur la photo l'affiche en grand (visionneuse).
 function pastille(el, a, emotion, agrandissable = false) {
-  el.style.background = a.couleur;
-  el.replaceChildren();
+  el.style.background = "";
+  el.replaceChildren(visage(a));
   el.onclick = null;
   el.style.cursor = "";
-  if (photoValide(a.photo)) {
-    const img = document.createElement("img");
-    img.alt = ""; img.src = a.photo;
-    el.appendChild(img);
-    if (agrandissable) {
-      el.style.cursor = "zoom-in";
-      el.onclick = (e) => { e.stopPropagation(); ouvrirVisionneuse(a.photo, a.nom); };
-    }
-  } else el.textContent = initiales(a.nom);
-  if (emotion) {
-    const s = document.createElement("span");
-    s.className = "emo"; s.title = emotion; s.textContent = EMOJI[emotion] || "";
-    el.appendChild(s);
+  el.title = emotion ? (ETATS_TITRE[emotion] || "") : "";
+  if (agrandissable && photoValide(a.photo)) {
+    el.style.cursor = "zoom-in";
+    el.onclick = (e) => { e.stopPropagation(); ouvrirVisionneuse(a.photo, a.nom); };
   }
 }
 
@@ -83,6 +91,61 @@ function fermerVisionneuse() {
   history.back();
 }
 $("visionneuse").onclick = fermerVisionneuse;
+
+// Surcouches (tiroir de menu, panneau du bas) : chacune prend une entrée d'historique, comme la visionneuse,
+// pour que le retour d'Android la ferme sans quitter l'écran. On les ferme toujours par history.back() :
+// popstate les masque, puis lance l'éventuelle suite (« apres »), par exemple ouvrir un écran une fois le tiroir refermé.
+const surcouches = []; // fonctions qui masquent chaque surcouche ouverte (la dernière est au-dessus)
+let apresFermeture = null, retourEnCours = false;
+function empiler(masquer) {
+  surcouches.push(masquer);
+  history.pushState({ ecran: ecranCourant, surcouche: true }, "");
+}
+function depiler() {
+  const masquer = surcouches.pop();
+  retourEnCours = false;
+  if (masquer) masquer();
+  const suite = apresFermeture;
+  apresFermeture = null;
+  if (suite) suite();
+}
+function fermerSurcouche(apres) {
+  if (!surcouches.length) { if (apres) apres(); return; }
+  if (apres) apresFermeture = apres;
+  if (retourEnCours) return; // un double appui ne doit reculer qu'une fois
+  retourEnCours = true;
+  history.back();
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && surcouches.length) fermerSurcouche(); });
+
+// Panneau du bas réutilisable : ouvrirPanneau({ titre, sous, contenu, auFermer }) ; contenu = un élément ou une liste d'éléments ;
+// auFermer() est appelé quand le panneau se ferme (voile, retour Android, fermerPanneau). Rappeler ouvrirPanneau pendant qu'il est ouvert remplace son contenu.
+// fermerPanneau(apres) le ferme puis appelle apres() (tout de suite s'il n'est pas ouvert).
+let panneauOuvert = false, auFermerPanneau = null;
+function masquerPanneau() {
+  panneauOuvert = false;
+  $("panneau").hidden = true;
+  $("panneau-corps").replaceChildren();
+  const f = auFermerPanneau;
+  auFermerPanneau = null;
+  if (f) f();
+}
+function ouvrirPanneau({ titre, sous = "", contenu, auFermer = null }) {
+  $("panneau-titre").textContent = titre;
+  $("panneau-sous").textContent = sous;
+  $("panneau-sous").hidden = !sous;
+  $("panneau-corps").replaceChildren(...[].concat(contenu));
+  auFermerPanneau = auFermer;
+  if (panneauOuvert) return;
+  panneauOuvert = true;
+  $("panneau").hidden = false;
+  empiler(masquerPanneau);
+}
+function fermerPanneau(apres) {
+  if (!panneauOuvert) { if (apres) apres(); return; }
+  fermerSurcouche(apres);
+}
+$("panneau").addEventListener("click", (e) => { if (e.target === $("panneau")) fermerPanneau(); });
 
 let delaiAlerte = 0;
 function alerte(texte) {
@@ -112,6 +175,8 @@ function afficher(ecran) {
   else if (ecran === "reglages") montrer("reglages");
   else if (ecran === "outil" && outil.ouverte()) montrer("outil");
   else if (ecran === "coller" && coller.ouverte()) montrer("coller");
+  else if (ecran === "monequipe") { menu.dessinerEquipe(); montrer("monequipe"); }
+  else if (ecran === "confpassees") { menu.dessinerConfs(); montrer("confpassees"); }
   else { equipe.dessiner(); montrer("liste"); }
 }
 function retour(sans = false, n = 1) {
@@ -120,6 +185,7 @@ function retour(sans = false, n = 1) {
 }
 window.addEventListener("popstate", (e) => {
   if (visionneuseOuverte) { masquerVisionneuse(); return; } // retour = fermer la photo, on reste sur l'écran
+  if (surcouches.length) { depiler(); return; } // idem pour le tiroir de menu et le panneau du bas
   if (partage?.ouverte()) { partage.masquer(); return; } // idem pour la feuille de partage
   if (!etat) return;
   const cible = e.state?.ecran || "liste";
@@ -155,7 +221,7 @@ window.addEventListener("online", completerEnFond);
 
 const ctx = {
   chercherExtraits, completerVecteurs: completerEnFond,
-  $, pastille, ouvrirVisionneuse, sauver, aller, retour, alerte,
+  $, pastille, ouvrirVisionneuse, sauver, aller, retour, alerte, appliquerTheme: appliquerThemeCourant,
   get etat() { return etat; },
   get base() { return base; },
   get actuelId() { return actuelId; },
@@ -165,7 +231,9 @@ const ctx = {
   coachDe,
   rafraichirFiche: (id) => fiche?.rafraichir(id),
   apresAjoutBibliotheque: (id) => fiche?.rafraichirBiblio(id),
-  ouvrirChat,
+  ouvrirChat, basculerTheme, ouvrirReglages: (section) => reglages.ouvrir(typeof section === "string" ? section : undefined),
+  ouvrirMenu: () => menu.ouvrirMenu(), ouvrirAjoutCoach: (origine) => menu.ouvrirAjout(origine),
+  surcoucheOuverte: () => surcouches.length > 0, empilerSurcouche: empiler, fermerSurcouche, ouvrirPanneau, fermerPanneau,
   ouvrirFiche: (a, origine) => fiche.ouvrir(a, origine),
   ouvrirOutil: (coachId, outilId) => outil.ouvrir(coachId, outilId),
   ouvrirColler: (coach) => coller.ouvrir(coach),
@@ -178,14 +246,14 @@ const ctx = {
   apresImport(avant, avantConf) { appel.apresImport(avant); conference.apresImport(avantConf); if (!coachCourant()) actuelId = null; },
   apresEffacement() { appel.apresEffacement(); conference.apresEffacement(); },
 };
-let equipe, appel, conference, fiche, reglages, outil, coller, partage;
+let equipe, appel, conference, fiche, reglages, outil, coller, partage, menu;
 
 // Le service worker prévient quand un partage vient d'être rangé alors que l'appli est déjà ouverte.
 navigator.serviceWorker?.addEventListener("message", (e) => { if (e.data?.type === "partage") partage?.verifier(); });
 
 $("retour").onclick = () => retour();
 $("vers-fiche").onclick = () => { const c = coachCourant(); if (c) fiche.ouvrir(c, "chat"); };
-$("vers-reglages").onclick = () => reglages.ouvrir();
+// Réglages : ouverts par le menu ☰ ou le bandeau de clé.
 $("bandeau").onclick = () => reglages.ouvrir();
 
 // Démarrage : ouverture de la base (avec migration de l'ancien localStorage), puis écran « Mon équipe ».
@@ -198,6 +266,7 @@ $("bandeau").onclick = () => reglages.ouvrir();
     $("chargement-texte").textContent = "Impossible d'ouvrir la mémoire du téléphone. Ferme puis rouvre l'appli.";
     return;
   }
+  appliquerThemeCourant();
   equipe = initEquipe(ctx);
   appel = initAppel(ctx);
   conference = initConference(ctx);
@@ -206,6 +275,7 @@ $("bandeau").onclick = () => reglages.ouvrir();
   outil = initOutil(ctx);
   coller = initColler(ctx);
   partage = initPartage(ctx);
+  menu = initMenu(ctx);
   const paramPartage = new URLSearchParams(location.search).get("partage");
   history.replaceState({ ecran: "liste" }, "", location.pathname + location.hash); // retire ?partage=… de l'adresse
   afficher("liste");

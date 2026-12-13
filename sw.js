@@ -1,7 +1,7 @@
 // Service worker d'Avatar : réseau d'abord, cache en secours (l'appli s'ouvre hors ligne).
 // Reçoit aussi les partages Android (share_target du manifeste) : voir recevoirPartage.
 importScripts('partage-commun.js');
-const CACHE = 'avatar-v13';
+const CACHE = 'avatar-v14';
 // Lecteur de PDF (pdf.js, dossier vendor/pdfjs) : hors précache (installation légère), mis en cache à la première utilisation.
 // Cache à part (son nom ne commence pas par « avatar- » : il survit aux changements de version de l'appli). L'ancien cache externe (pdfjs-6.5.438) est supprimé à l'activation.
 const CACHE_PDFJS = 'pdfjs-local-6.5.438';
@@ -9,7 +9,7 @@ const ANCIEN_CACHE_PDFJS = 'pdfjs-6.5.438';
 const URLS_PDFJS = ['vendor/pdfjs/pdf.min.mjs', 'vendor/pdfjs/pdf.worker.min.mjs'].map((f) => new URL(f, self.registration.scope).href);
 const FICHIERS = [
   './', 'index.html', 'app.js', 'cerveau.js', 'donnees.js', 'stockage.js', 'bibliotheque.js', 'voix.js', 'photo.js', 'portrait.js', 'portraits/leo.jpg', 'portraits/gaby.jpg',
-  'commun-ecrans.js', 'outils.js', 'ecran-outil.js', 'ecran-coller.js', 'ecran-partage.js', 'partage.js', 'partage-commun.js', 'ecran-equipe.js', 'ecran-appel.js', 'ecran-conference.js', 'ecran-fiche.js', 'ecran-reglages.js',
+  'commun-ecrans.js', 'outils.js', 'ecran-outil.js', 'ecran-coller.js', 'ecran-partage.js', 'partage.js', 'partage-commun.js', 'ecran-equipe.js', 'ecran-appel.js', 'ecran-conference.js', 'ecran-fiche.js', 'ecran-reglages.js', 'theme.js', 'accroches.js', 'visage.js', 'ecran-menu.js',
   'manifest.webmanifest', 'icones/icone-192.png', 'icones/icone-512.png',
 ];
 
